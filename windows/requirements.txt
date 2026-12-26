@@ -1,0 +1,2 @@
+comtypes==1.5.1
+requests
