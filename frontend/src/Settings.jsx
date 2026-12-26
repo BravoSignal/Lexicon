@@ -40,6 +40,7 @@ import {
 } from "./historyLimits.js";
 import Toggle from "./Toggle.jsx";
 import LanguageDropdown from "./LanguageDropdown.jsx";
+import ModelCatalog from "./ModelCatalog.jsx";
 import ModelManager from "./ModelManager.jsx";
 import HardwareTab from "./HardwareTab.jsx";
 import CustomToolsSettings, {
@@ -2521,6 +2522,7 @@ export default function Settings({
                     selection is saved and used until changed.
                   </p>
                   <div className="mt-3">
+                    <ModelCatalog />
                     <ModelManager
                       mode="settings"
                       initialStatus={initialAiStatus}

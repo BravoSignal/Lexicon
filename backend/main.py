@@ -64,7 +64,9 @@ from inference import (
 from languagetool import check_text, close_tool
 from model_manager import (
     active_model_download,
+    add_custom_model,
     cancel_download,
+    catalog_state,
     cleanup_legacy_model,
     delete_model,
     download_model,
@@ -866,6 +868,29 @@ def ai_status():
         "gpu_info": gpu_summary_from_diagnostics(diag),
         "hardware": diag,
     }
+
+
+class CustomModelRequest(BaseModel):
+    path: ShortText
+    name: ShortText = ""
+
+
+@app.get("/model/catalog")
+def model_catalog():
+    """Models for the model page, with a pick that fits this computer."""
+    diag = get_hardware_diagnostics()
+    # Graphics memory counts only when the engine can use the card.
+    vram_gb = diag["gpu"]["vram_gb"] if diag["device"] == "gpu" else 0.0
+    return catalog_state(float(vram_gb or 0.0), float(diag["memory"]["ram_gb"] or 0.0))
+
+
+@app.post("/model/custom")
+def model_custom_add(request: CustomModelRequest):
+    """Register a GGUF file that is already on this computer."""
+    try:
+        return {"model_key": add_custom_model(request.path, request.name)}
+    except (OSError, ValueError):
+        return JSONResponse(status_code=400, content={"error": "not_a_gguf_file"})
 
 
 @app.get("/ai/hardware")

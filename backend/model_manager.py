@@ -13,6 +13,7 @@ done here — the file just lands on disk, ready for the loader to pick up.
 
 import concurrent.futures
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -85,6 +86,22 @@ MODELS = {
 }
 DEFAULT_MODEL_KEY = "2b"
 
+CATALOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_catalog.json")
+_PIN_FIELDS = ("repo_id", "filename", "revision", "sha256", "size")
+
+
+def load_catalog() -> list[dict]:
+    """Return the models offered on the model page."""
+    with open(CATALOG_PATH, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+# A catalog entry becomes downloadable only with a complete pin. Keys that
+# already have a pin above keep it.
+for _entry in load_catalog():
+    if _entry["key"] not in MODELS and all(_entry.get(field) for field in _PIN_FIELDS):
+        MODELS[_entry["key"]] = {field: _entry[field] for field in _PIN_FIELDS}
+
 
 UPGRADE_TIERS = {
     "2b": {
@@ -131,6 +148,8 @@ def models_dir() -> str:
 def primary_model_path(model_key: str = DEFAULT_MODEL_KEY) -> str:
     """Absolute path to the primary (current-generation) GGUF file for `model_key`."""
     spec = MODELS[model_key]
+    if spec.get("custom"):
+        return spec["path"]
     return os.path.join(models_dir(), spec["filename"])
 
 
@@ -202,6 +221,14 @@ _CANCEL_LOCK = threading.Lock()
 _DOWNLOAD_LOCKS = {key: threading.Lock() for key in MODELS}
 
 
+def _has_gguf_header(path: str) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(4) == b"GGUF"
+    except OSError:
+        return False
+
+
 def _is_structurally_valid_model_file(path: str | None, spec: dict) -> bool:
     """Check that a model file is complete enough to be selected.
 
@@ -212,6 +239,8 @@ def _is_structurally_valid_model_file(path: str | None, spec: dict) -> bool:
     """
     if not path or not os.path.isfile(path):
         return False
+    if spec.get("custom"):
+        return _has_gguf_header(path)
     try:
         info = os.stat(path)
         if info.st_size < int(spec["size"] * 0.95):
@@ -282,8 +311,16 @@ def verify_model_file(path: str) -> bool:
     llama.cpp parses the bytes that it opens. Callers must reject the file when
     this function returns False. An unreadable file and an unknown name also fail.
     """
+    # The user added this exact file, so there is no pin to compare with.
+    if any(spec.get("custom") and spec["path"] == path for spec in MODELS.values()):
+        return _has_gguf_header(path)
     name = os.path.basename(path)
-    spec = next((item for item in MODELS.values() if item["filename"] == name), None)
+    spec = next((
+            item
+            for item in MODELS.values()
+            if not item.get("custom") and item["filename"] == name
+        ),
+        None,)
     if spec is None:
         return False
     try:
@@ -554,6 +591,12 @@ def delete_model(model_key: str) -> None:
     """Remove downloaded GGUFs for this tier from disk (user switched models / freed space)."""
     if model_key not in MODELS:
         raise ValueError(f"Unknown model key {model_key!r}. Known: {sorted(MODELS)}")
+    # A file the user added stays where it is. Only the entry goes away.
+    if MODELS[model_key].get("custom"):
+        MODELS.pop(model_key)
+        MODEL_STATUS.pop(model_key, None)
+        _save_custom_models()
+        return
     # Stop any in-flight download before waiting on the per-model lock.
     cancel_download(model_key)
     with _DOWNLOAD_LOCKS[model_key]:
@@ -593,6 +636,8 @@ def download_model(model_key: str = DEFAULT_MODEL_KEY) -> dict:
     """Serialize downloads for a tier and return its final status."""
     if model_key not in MODELS:
         raise ValueError(f"Unknown model key {model_key!r}. Known: {sorted(MODELS)}")
+    if MODELS[model_key].get("custom"):
+        raise ValueError("Own model files are not downloaded.")
     with _DOWNLOAD_LOCKS[model_key]:
         return _download_model_locked(model_key)
 
@@ -1009,3 +1054,95 @@ if __name__ == "__main__":
     except Exception as exc:  # noqa: BLE001
         print("Download failed:", exc)
         sys.exit(1)
+
+
+def _custom_models_path() -> str:
+    return os.path.join(models_dir(), "custom_models.json")
+
+
+def _register_custom(key: str, name: str, path: str) -> None:
+    MODELS[key] = {
+        "custom": True,
+        "name": name,
+        "path": path,
+        "filename": os.path.basename(path),
+        "size": os.path.getsize(path) if os.path.isfile(path) else 0,
+        "sha256": "",
+        "revision": "custom",
+    }
+    MODEL_STATUS[key] = {"state": "idle", "bytes_done": 0, "bytes_total": 0, "error": None}
+    _DOWNLOAD_LOCKS.setdefault(key, threading.Lock())
+
+
+def _save_custom_models() -> None:
+    entries = [
+        {"key": key, "name": spec["name"], "path": spec["path"]}
+        for key, spec in MODELS.items()
+        if spec.get("custom")
+    ]
+    with open(_custom_models_path(), "w", encoding="utf-8") as fh:
+        json.dump(entries, fh)
+
+
+def add_custom_model(path: str, name: str = "") -> str:
+    """Register a GGUF file of the user and return its model key."""
+    path = os.path.abspath(os.path.expanduser(path.strip().strip('"')))
+    if not path.lower().endswith(".gguf") or not _has_gguf_header(path):
+        raise ValueError("Not a GGUF file.")
+    key = "custom-" + hashlib.sha256(path.encode("utf-8")).hexdigest()[:12]
+    _register_custom(key, name.strip() or os.path.basename(path)[:-5], path)
+    _save_custom_models()
+    return key
+
+
+def _load_custom_models() -> None:
+    try:
+        with open(_custom_models_path(), encoding="utf-8") as fh:
+            for entry in json.load(fh):
+                _register_custom(entry["key"], entry["name"], entry["path"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+
+
+def recommend_model_key(entries: list[dict], vram_gb: float, ram_gb: float) -> str | None:
+    """Pick the largest downloadable catalog model that fits the hardware.
+
+    A model needs roughly 1.2 times its file size plus 1 GB of graphics memory.
+    Without a graphics card, stay below a third of the main memory.
+    """
+    limit = (vram_gb - 1) / 1.2 if vram_gb >= 3 else ram_gb / 3
+    fitting = [e for e in entries if e["available"] and e["size_gb"] <= limit]
+    return max(fitting, key=lambda e: e["size_gb"])["key"] if fitting else None
+
+
+def catalog_state(vram_gb: float = 0.0, ram_gb: float = 0.0) -> dict:
+    """Everything the model page shows."""
+    entries = [
+        {
+            **entry,
+            "available": entry["key"] in MODELS,
+            "installed": entry["key"] in MODELS and is_primary_installed(entry["key"]),
+            "custom": False,
+        }
+        for entry in load_catalog()
+    ]
+    recommended = recommend_model_key(entries, vram_gb, ram_gb)
+    entries += [
+        {
+            "key": key,
+            "name": spec["name"],
+            "size_gb": round(spec["size"] / 1e9, 2),
+            "license": None,
+            "accuracy": None,
+            "speed": None,
+            "available": True,
+            "installed": is_primary_installed(key),
+            "custom": True,
+        }
+        for key, spec in MODELS.items()
+        if spec.get("custom")
+    ]
+    return {"models": entries, "recommended": recommended}
+
+
+_load_custom_models()
