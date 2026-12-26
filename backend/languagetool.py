@@ -716,6 +716,7 @@ def _normalize(result):
                 "rule": {
                     "id": rule.get("id", ""),
                     "description": rule.get("description", ""),
+                    **({"issueType": rule["issueType"]} if rule.get("issueType") else {}),
                 },
             }
         )

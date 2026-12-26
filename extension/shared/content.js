@@ -719,6 +719,10 @@
 
   function suggestionHandlers(state) {
     return {
+      onApplyAll: () => applyAll(state),
+      onUndo: () => undoApply(state),
+      canApplyAll: Boolean(state.matches && state.matches.filter(isFixableError).length > 1),
+      canUndo: canUndo(state),
       onApply: (index) => {
         const match = state.matches && state.matches[index];
         if (match) applyMatch(state, match);
@@ -995,36 +999,13 @@
     return true;
   }
 
-  function applyMatch(state, match, chosenReplacement) {
-    if (
-      !state.visible ||
-      !state.matches ||
-      !match ||
-      fieldStates.get(state.field) !== state
-    ) {
-      return;
-    }
-    const replacement =
-      chosenReplacement != null
-        ? chosenReplacement
-        : match.replacements && match.replacements[0];
-    if (!replacement) return;
-
-    const current = editable.extractEditableText(state.field);
-    if (current.text !== state.text) {
-      onFieldInput(state);
-      return;
-    }
-    if (!match.deep) {
-      state.activity = "apply";
-    }
+  // Replace one span in the field. state.text and state.segments must be current.
+  function replaceInField(state, match, replacement) {
     const expected =
       state.text.slice(0, match.offset) +
       replacement +
       state.text.slice(match.offset + match.length);
     let applied = false;
-    invalidateCheck(state);
-    suggestions.hideFieldMatchTooltip();
     beginProgrammaticChange(state);
     try {
       const wholeBlockEditor =
@@ -1071,6 +1052,132 @@
       endProgrammaticChange(state, 150);
     }
 
+    return applied;
+  }
+
+  // Style hints stay a single-click decision. "Accept all" fixes errors only.
+  function isFixableError(match) {
+    return Boolean(
+      match &&
+        !match.deep &&
+        match.replacements?.[0] &&
+        !/style|register/i.test(match.rule?.issueType || ""),
+    );
+  }
+
+  function syncFieldText(state) {
+    const extracted = editable.extractEditableText(state.field);
+    state.kind = extracted.kind;
+    state.text = extracted.text;
+    state.segments = extracted.segments;
+  }
+
+  function canUndo(state) {
+    return Boolean(state.undo && state.undo.text === state.text);
+  }
+
+  // Redraw and recheck once the field has settled after programmatic edits.
+  function settleAfterEdit(state, remaining) {
+    setTimeout(() => {
+      if (!fieldIsAttached(state.field)) {
+        removeState(state);
+        return;
+      }
+      refreshStateText(state);
+      redrawMatches(state, remaining);
+      if (state.text.trim()) {
+        scheduleFieldCheck(state, false);
+      } else {
+        state.matches = null;
+        hideStateVisuals(state);
+      }
+    }, 0);
+  }
+
+  function applyAll(state) {
+    if (!state.visible || !state.matches || fieldStates.get(state.field) !== state) {
+      return;
+    }
+    if (editable.extractEditableText(state.field).text !== state.text) {
+      onFieldInput(state);
+      return;
+    }
+    invalidateCheck(state);
+    suggestions.hideFieldMatchTooltip();
+    state.activity = "apply";
+    // Back to front, so earlier offsets stay valid.
+    const targets = state.matches
+      .filter(isFixableError)
+      .sort((left, right) => right.offset - left.offset);
+    const steps = [];
+    let remaining = state.matches.slice();
+    let boundary = Infinity;
+    for (const match of targets) {
+      if (match.offset + match.length > boundary) continue;
+      const before = state.text.slice(match.offset, match.offset + match.length);
+      const after = match.replacements[0];
+      const applied = replaceInField(state, match, after);
+      syncFieldText(state);
+      if (!applied) break;
+      steps.push({ offset: match.offset, before, after });
+      remaining = shiftRemaining(remaining, match, after.length - match.length);
+      boundary = match.offset;
+    }
+    state.undo = steps.length ? { steps, text: state.text } : null;
+    settleAfterEdit(state, remaining);
+  }
+
+  function undoApply(state) {
+    if (!state.visible || fieldStates.get(state.field) !== state) return;
+    syncFieldText(state);
+    if (!canUndo(state)) return;
+    invalidateCheck(state);
+    suggestions.hideFieldMatchTooltip();
+    state.activity = null;
+    const { steps } = state.undo;
+    state.undo = null;
+    for (const step of steps.slice().reverse()) {
+      const span = { offset: step.offset, length: step.after.length };
+      if (!replaceInField(state, span, step.before)) break;
+      syncFieldText(state);
+    }
+    settleAfterEdit(state, []);
+  }
+
+  function applyMatch(state, match, chosenReplacement) {
+    if (
+      !state.visible ||
+      !state.matches ||
+      !match ||
+      fieldStates.get(state.field) !== state
+    ) {
+      return;
+    }
+    const replacement =
+      chosenReplacement != null
+        ? chosenReplacement
+        : match.replacements && match.replacements[0];
+    if (!replacement) return;
+
+    const current = editable.extractEditableText(state.field);
+    if (current.text !== state.text) {
+      onFieldInput(state);
+      return;
+    }
+    if (!match.deep) {
+      state.activity = "apply";
+    }
+    invalidateCheck(state);
+    suggestions.hideFieldMatchTooltip();
+    const applied = replaceInField(state, match, replacement);
+    if (applied) {
+      const before = state.text.slice(match.offset, match.offset + match.length);
+      syncFieldText(state);
+      state.undo = {
+        steps: [{ offset: match.offset, before, after: replacement }],
+        text: state.text,
+      };
+    }
     const delta = applied ? replacement.length - match.length : 0;
     const remaining = applied
       ? shiftRemaining(state.matches, match, delta)

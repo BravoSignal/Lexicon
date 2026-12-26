@@ -191,6 +191,7 @@
     ".panel .deep-run{border:1px solid #1f6c9f;border-radius:6px;background:#1f6c9f;color:#ffffff;font:inherit;font-weight:600;padding:5px 10px;cursor:pointer}" +
     ".panel .deep-run:hover{filter:brightness(1.08)}" +
     ".panel .actions{flex:none;display:flex;flex-direction:column;gap:4px}" +
+    ".panel .bulk{display:flex;gap:8px;padding:8px 12px 0}" +
     ".panel .apply{border:1px solid #111111;border-radius:6px;background:#111111;color:#ffffff;font:inherit;font-weight:600;padding:4px 10px;cursor:pointer}" +
     ".panel .apply:hover{background:#2e2e2b}" +
     ".panel .dismiss{border:1px solid #d8d7d3;border-radius:6px;background:transparent;color:#111111;font:inherit;font-weight:500;padding:4px 10px;cursor:pointer}" +
@@ -1678,6 +1679,22 @@
     head.appendChild(close);
     panel.appendChild(head);
 
+    const bulk = document.createElement("div");
+    bulk.className = "bulk";
+    for (const [show, label, run] of [
+      [state.canApplyAll && !state.checking, "Alle annehmen", state.onApplyAll],
+      [state.canUndo, "Rückgängig", state.onUndo],
+    ]) {
+      if (!show || typeof run !== "function") continue;
+      const button = document.createElement("button");
+      button.className = "apply";
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => run());
+      bulk.appendChild(button);
+    }
+    if (bulk.firstChild) panel.appendChild(bulk);
+
     const list = document.createElement("div");
     list.className = "list";
     if (state.checking) {
@@ -2303,6 +2320,10 @@
         disabled: Boolean(opts.disabled),
         onApply: opts.onApply || (() => { }),
         onDismiss: opts.onDismiss || (() => { }),
+        onApplyAll: opts.onApplyAll || null,
+        onUndo: opts.onUndo || null,
+        canApplyAll: Boolean(opts.canApplyAll),
+        canUndo: Boolean(opts.canUndo),
         onApplyReplacement: opts.onApplyReplacement || null,
         onDismissMatch: opts.onDismissMatch || null,
         onFocusMatch: opts.onFocusMatch || null,
@@ -2409,6 +2430,10 @@
       }
       if (opts.onApply) state.onApply = opts.onApply;
       if (opts.onDismiss) state.onDismiss = opts.onDismiss;
+      if (opts.onApplyAll) state.onApplyAll = opts.onApplyAll;
+      if (opts.onUndo) state.onUndo = opts.onUndo;
+      state.canApplyAll = Boolean(opts.canApplyAll);
+      state.canUndo = Boolean(opts.canUndo);
       if (opts.onApplyReplacement) {
         state.onApplyReplacement = opts.onApplyReplacement;
       }
@@ -2455,6 +2480,10 @@
     state.aiError = String(opts.aiError || "");
     if (opts.onTransform) state.onTransform = opts.onTransform;
     if (opts.onApplyTransform) state.onApplyTransform = opts.onApplyTransform;
+    if (opts.onApplyAll) state.onApplyAll = opts.onApplyAll;
+    if (opts.onUndo) state.onUndo = opts.onUndo;
+    state.canApplyAll = Boolean(opts.canApplyAll);
+    state.canUndo = Boolean(opts.canUndo);
     fieldHideMatchTooltip(state);
     fieldUpdateBadge(state);
     fieldRenderPanel(state);

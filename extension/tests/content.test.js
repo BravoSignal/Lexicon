@@ -408,6 +408,34 @@ async function flushDeep() {
   }
 }
 
+test("accept all fixes errors but not style hints, and undo restores the text", async () => {
+  const harness = createHarness({ value: "teh cat adn teh very dog" });
+  await new Promise((resolve) => setImmediate(resolve));
+  const match = (offset, length, replacement, issueType) => ({
+    offset,
+    length,
+    message: "x",
+    replacements: [replacement],
+    rule: { id: "R", issueType },
+  });
+  await harness.messageHandler({
+    type: "lexicon:highlight",
+    matches: [
+      match(0, 3, "the", "misspelling"),
+      match(8, 3, "and", "misspelling"),
+      match(12, 3, "the", "misspelling"),
+      match(16, 4, "really", "style"),
+    ],
+  });
+  assert.equal(harness.renderedOptions.canApplyAll, true);
+  harness.renderedOptions.onApplyAll();
+  assert.equal(harness.field.value, "the cat and the very dog");
+  assert.equal(harness.renderedOptions.canUndo, true);
+  harness.renderedOptions.onUndo();
+  assert.equal(harness.field.value, "teh cat adn teh very dog");
+  assert.equal(harness.renderedOptions.canUndo, false);
+});
+
 test("empty result after an apply invites a deeper check", async () => {
   const harness = createHarness();
   await new Promise((resolve) => setImmediate(resolve));
