@@ -182,7 +182,7 @@ test("shows offline badge and messaging when backend is offline", () => {
   assert.equal(badgeEl.classList.contains("no-connection"), true);
   assert.equal(badgeEl.classList.contains("clean"), false);
   assert.equal(badgeEl.children[0].src, "icons/lex-no-connection.svg");
-  assert.equal(badgeEl.title, "I can’t reach the local engine.");
+  assert.equal(badgeEl.title, "Ich erreiche die lokale Engine nicht.");
 });
 
 test("shows an operation error instead of an all-clear state", () => {
@@ -243,7 +243,7 @@ test("shows an operation error instead of an all-clear state", () => {
   api.show(field, [], { error: "Request failed: 500" });
   const state = api.state();
   assert.equal(state.badgeEl.classList.contains("error"), true);
-  assert.equal(state.badgeEl.title, "Something went wrong.");
+  assert.equal(state.badgeEl.title, "Etwas ist schiefgelaufen.");
 });
 
 test(
@@ -377,7 +377,7 @@ test(
   assert.equal(focusedMatchIndex, 0);
   const dictionary = actions.children[actions.children.length - 1];
   assert.equal(dictionary.className, "dictionary");
-  assert.equal(dictionary.textContent, "Add to Dictionary");
+  assert.equal(dictionary.textContent, "Ins Wörterbuch");
   await dictionary.listeners.click();
   assert.equal(addedMatch, match);
   api.showFieldMatchTooltip(
@@ -394,7 +394,7 @@ test(
   const tooltipActions = api.fieldState(field1).tooltipEl.children[2];
   const tooltipDictionary =
     tooltipActions.children[tooltipActions.children.length - 1];
-  assert.equal(tooltipDictionary.textContent, "Add to Dictionary");
+  assert.equal(tooltipDictionary.textContent, "Ins Wörterbuch");
   await tooltipDictionary.listeners.click({
     preventDefault() {},
     stopPropagation() {},
@@ -706,7 +706,7 @@ test("Structure tools in AI panel display in dropdown and use Replace selection 
   );
   assert.equal(resultAi.children[1].textContent, "- Point one\n- Point two");
   const replace = resultAi.children[2];
-  assert.equal(replace.textContent, "Replace selection");
+  assert.equal(replace.textContent, "Auswahl ersetzen");
 });
 
 function makePanelHarness() {
@@ -1048,7 +1048,7 @@ test("invites a deeper check after suggestion activity empties the list", () => 
   const run = invite.children.find((child) =>
     String(child.className || "").includes("deep-run"),
   );
-  assert.equal(run.textContent, "Run Deep Proofread");
+  assert.equal(run.textContent, "Gründlich prüfen");
   run.listeners.click();
   assert.equal(deepRuns, 1);
 });
@@ -1070,7 +1070,7 @@ test("names the deeper run while it checks", () => {
   const list = api.fieldState(field).panelEl.children[1];
   assert.equal(
     list.children[0].textContent,
-    "Running a deeper clarity check…",
+    "Gründliche Prüfung läuft…",
   );
 });
 
@@ -1080,7 +1080,7 @@ test("names a deep run that found nothing more", () => {
   const list = api.fieldState(field).panelEl.children[1];
   assert.equal(
     list.children[0].textContent,
-    "Deep proofread found nothing more.",
+    "Die gründliche Prüfung hat nichts weiter gefunden.",
   );
 });
 
@@ -1089,22 +1089,22 @@ test("deep failure names its cause with a Try again action", () => {
   let retries = 0;
   api.showField(field, [], {
     error: "backend_unreachable",
-    deepError: "Lexicon engine stopped responding. Restart it, then try again.",
+    deepError: "Die Lexicon-Engine antwortet nicht mehr. Starte sie neu und versuche es noch einmal.",
     onDeepProofread: () => {
       retries += 1;
     },
   });
   const list = api.fieldState(field).panelEl.children[1];
   assert.ok(
-    list.children[0].textContent.includes("stopped responding"),
+    list.children[0].textContent.includes("antwortet nicht mehr"),
   );
   const retry = list.children.find(
     (child) =>
       String(child.className || "").includes("deep-invite") &&
-      child.children.some((button) => button.textContent === "Try again"),
+      child.children.some((button) => button.textContent === "Erneut versuchen"),
   );
   assert.ok(retry);
-  const button = retry.children.find((child) => child.textContent === "Try again");
+  const button = retry.children.find((child) => child.textContent === "Erneut versuchen");
   button.listeners.click();
   assert.equal(retries, 1);
 });
@@ -1115,11 +1115,11 @@ test("plain errors show no Try again action", () => {
   const list = api.fieldState(field).panelEl.children[1];
   assert.equal(
     list.children[0].textContent,
-    "Something went wrong. Try proofreading again.",
+    "Etwas ist schiefgelaufen. Bitte noch einmal prüfen.",
   );
   assert.ok(
     !list.children.some((child) =>
-      (child.children || []).some((button) => button.textContent === "Try again"),
+      (child.children || []).some((button) => button.textContent === "Erneut versuchen"),
     ),
   );
 });

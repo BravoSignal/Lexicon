@@ -567,7 +567,7 @@ test("a stopped backend names itself with a working retry", async () => {
   await flushDeep();
 
   assert.equal(harness.deepRequestCount, 1);
-  assert.ok(String(harness.renderedOptions.deepError).includes("stopped responding"));
+  assert.ok(String(harness.renderedOptions.deepError).includes("antwortet nicht mehr"));
   assert.equal(typeof harness.renderedOptions.onDeepProofread, "function");
 
   harness.renderedOptions.onDeepProofread();
@@ -588,7 +588,7 @@ test("a missing model points at engine setup", async () => {
   harness.renderedOptions.onDeepProofread();
   await flushDeep();
 
-  assert.ok(String(harness.renderedOptions.deepError).includes("No AI model is ready"));
+  assert.ok(String(harness.renderedOptions.deepError).includes("Kein KI-Modell bereit"));
 });
 
 test("grammar matches carry their original text for diff rows", async () => {
@@ -671,7 +671,7 @@ test("a deep proofread over the text limit names the cause and sends nothing", a
   await harness.renderedOptions.onDeepProofread();
 
   assert.equal(harness.deepRequest, null);
-  assert.match(harness.renderedOptions.deepError, /too long/);
+  assert.match(harness.renderedOptions.deepError, /zu lang/);
   assert.ok(!harness.renderedOptions.deepError.includes(SECRET_TEXT));
 });
 

@@ -215,7 +215,7 @@ async function selectField(fieldId) {
   if (!fieldId || settings.siteDisabled) {
     clearFieldTarget(
       settings.siteDisabled
-        ? "Lexicon is disabled on this site."
+        ? "Lexicon ist auf dieser Seite ausgeschaltet."
         : "Choose a visible text field above to use Tone.",
     );
     return false;
@@ -228,7 +228,7 @@ async function selectField(fieldId) {
     if (!response?.ok) {
       clearFieldTarget(
         response?.error === "site-disabled"
-          ? "Lexicon is disabled on this site."
+          ? "Lexicon ist auf dieser Seite ausgeschaltet."
           : "Choose a visible text field above to use Tone.",
       );
       return false;
@@ -347,13 +347,13 @@ function renderSettings() {
   rewriteToolEl.disabled = Boolean(settings.siteDisabled);
   fieldSelectEl.disabled = Boolean(settings.siteDisabled);
   if (settings.siteDisabled) {
-    settingsStatusEl.textContent = "Lexicon is disabled on this site.";
+    settingsStatusEl.textContent = "Lexicon ist auf dieser Seite ausgeschaltet.";
   } else if (settings.paused) {
-    settingsStatusEl.textContent = "Proofreading is paused. Rewrite remains available.";
+    settingsStatusEl.textContent = "Die Prüfung pausiert. Umschreiben bleibt verfügbar.";
   } else if (settings.aiConfigured === false) {
-    settingsStatusEl.textContent = "AI tools are not configured. Set them up in Lexicon.";
+    settingsStatusEl.textContent = "Die KI ist nicht eingerichtet. Richte sie in Lexicon ein.";
   } else if (!currentSite) {
-    settingsStatusEl.textContent = "This page cannot be disabled from the extension.";
+    settingsStatusEl.textContent = "Diese Seite lässt sich nicht über die Erweiterung ausschalten.";
   } else {
     settingsStatusEl.textContent = "";
   }
@@ -521,7 +521,7 @@ async function loadSettings() {
   renderDictionary();
   if (settings.siteDisabled) {
     setFieldOptions([]);
-    clearFieldTarget("Lexicon is disabled on this site.");
+    clearFieldTarget("Lexicon ist auf dieser Seite ausgeschaltet.");
     clearResults();
   } else {
     refreshField();
@@ -546,7 +546,7 @@ async function updatePause(event) {
   } catch {
     settings.paused = previous;
     pauseProofreadingEl.checked = previous;
-    settingsStatusEl.textContent = "Could not update the proofreading setting.";
+    settingsStatusEl.textContent = "Die Einstellung zur Prüfung konnte nicht gespeichert werden.";
   } finally {
     pauseProofreadingEl.disabled = false;
     renderSettings();
@@ -571,7 +571,7 @@ async function updateDeepAutoRun(event) {
   } catch {
     settings.deepAutoRun = previous;
     deepAutoRunEl.checked = previous;
-    settingsStatusEl.textContent = "Could not update the Deep Proofread setting.";
+    settingsStatusEl.textContent = "Die Einstellung zur KI-Prüfung konnte nicht gespeichert werden.";
   } finally {
     deepAutoRunEl.disabled = false;
     renderSettings();
@@ -597,13 +597,13 @@ async function updateSiteDisabled(event) {
   } catch {
     settings.siteDisabled = previous;
     disableSiteEl.checked = previous;
-    settingsStatusEl.textContent = "Could not update the site setting.";
+    settingsStatusEl.textContent = "Die Einstellung für diese Seite konnte nicht gespeichert werden.";
   } finally {
     disableSiteEl.disabled = !currentSite;
     renderSettings();
     if (settings.siteDisabled) {
       setFieldOptions([]);
-      clearFieldTarget("Lexicon is disabled on this site.");
+      clearFieldTarget("Lexicon ist auf dieser Seite ausgeschaltet.");
       clearResults();
     } else {
       refreshField();
@@ -671,7 +671,7 @@ async function refreshField() {
   inputEl.value = "";
   if (settings.siteDisabled) {
     setFieldOptions([]);
-    clearFieldTarget("Lexicon is disabled on this site.");
+    clearFieldTarget("Lexicon ist auf dieser Seite ausgeschaltet.");
     return;
   }
   fieldSelectEl.disabled = false;
@@ -682,7 +682,7 @@ async function refreshField() {
       setFieldOptions([]);
       clearFieldTarget(
         response?.error === "site-disabled"
-          ? "Lexicon is disabled on this site."
+          ? "Lexicon ist auf dieser Seite ausgeschaltet."
           : "Lexicon can't find a text field on this page.",
       );
       return;
@@ -762,7 +762,7 @@ function attachReplaceButton(
 ) {
   const replaceBtn = document.createElement("button");
   replaceBtn.type = "button";
-  replaceBtn.textContent = "Replace selection";
+  replaceBtn.textContent = "Auswahl ersetzen";
   replaceBtn.addEventListener("click", async () => {
     replaceBtn.disabled = true;
     try {
@@ -875,7 +875,7 @@ function showError(error) {
     showEmpty("Proofreading is paused in the extension settings.");
   } else if (message === "site-disabled") {
     setOperationStatus("disabled");
-    showEmpty("Lexicon is disabled on this site.");
+    showEmpty("Lexicon ist auf dieser Seite ausgeschaltet.");
   } else {
     setOperationStatus("error");
     showEmpty(`Something went wrong: ${message}`);
@@ -890,7 +890,7 @@ async function onProofread() {
     return;
   }
   setActionsEnabled(false);
-  setOperationStatus("checking", { message: "I’m checking…" });
+  setOperationStatus("checking", { message: "Ich prüfe…" });
   clearResults();
   try {
     const matches = await checkGrammar(
@@ -946,7 +946,7 @@ async function onRewrite() {
   }
   setActionsEnabled(false);
   setOperationStatus("checking", {
-    message: "I’m working on your selection…",
+    message: "Ich bearbeite deine Auswahl…",
     aiBusy: true,
   });
   clearResults();

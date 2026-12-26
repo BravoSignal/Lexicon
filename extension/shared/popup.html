@@ -19,7 +19,7 @@
       >
         <img id="status-icon" class="status-icon" alt="" aria-hidden="true" />
         <span class="status-lines">
-          <p id="status" class="status">I’m checking…</p>
+          <p id="status" class="status">Ich prüfe…</p>
           <p id="engine" class="engine" hidden></p>
         </span>
       </div>
@@ -28,15 +28,15 @@
     <section class="settings" aria-label="Extension controls">
       <label class="toggle">
         <input id="pause-proofreading" type="checkbox" />
-        <span>Pause proofreading</span>
+        <span>Prüfung pausieren</span>
       </label>
       <label class="toggle">
         <input id="deep-auto-run" type="checkbox" />
-        <span>Auto-run Deep Proofread after fixes</span>
+        <span>Geänderte Sätze automatisch mit KI prüfen</span>
       </label>
       <label class="toggle">
         <input id="disable-site" type="checkbox" />
-        <span>Disable Lexicon on <strong id="site-name">this site</strong></span>
+        <span>Lexicon aus auf <strong id="site-name">dieser Seite</strong></span>
       </label>
       <p id="settings-status" class="settings-status" role="status"></p>
       <p id="proofread-language" class="proofread-language" role="status"></p>
@@ -48,7 +48,7 @@
       aria-labelledby="pairing-title"
       hidden
     >
-      <h2 id="pairing-title">Connect to Lexicon</h2>
+      <h2 id="pairing-title">Mit Lexicon verbinden</h2>
       <p class="pairing-help">
         Open Lexicon Settings, generate a pairing code under Browser
         extensions, then enter it here.
@@ -58,19 +58,19 @@
           id="pairing-code"
           type="text"
           placeholder="XXXX-XXXX"
-          aria-label="Pairing code"
+          aria-label="Kopplungscode"
           maxlength="9"
           autocomplete="off"
           spellcheck="false"
         />
-        <button id="pairing-button" type="button">Pair</button>
+        <button id="pairing-button" type="button">Koppeln</button>
       </div>
       <p id="pairing-status" class="pairing-status" role="status"></p>
     </section>
 
     <section class="dictionary" aria-labelledby="dictionary-title">
       <div class="dictionary-heading">
-        <h2 id="dictionary-title">Your Dictionary</h2>
+        <h2 id="dictionary-title">Dein Wörterbuch</h2>
         <span id="dictionary-count" class="dictionary-count"></span>
       </div>
       <p class="dictionary-help">
@@ -81,15 +81,15 @@
         <input
           id="dictionary-word"
           type="text"
-          placeholder="Add a word…"
-          aria-label="Add a word to the dictionary"
+          placeholder="Wort hinzufügen…"
+          aria-label="Wort ins Wörterbuch eintragen"
           maxlength="256"
         />
-        <button id="dictionary-add-button" type="button">Add</button>
+        <button id="dictionary-add-button" type="button">Hinzufügen</button>
       </div>
       <p id="dictionary-status" class="dictionary-status" role="status"></p>
       <ul id="dictionary-list" class="dictionary-list"></ul>
-      <p id="dictionary-empty" class="dictionary-empty">No words added yet.</p>
+      <p id="dictionary-empty" class="dictionary-empty">Noch keine Wörter.</p>
     </section>
 
     <p class="popup-help">
@@ -113,9 +113,9 @@
       ></textarea>
 
       <div class="actions">
-        <button id="proofread" type="button">Proofread</button>
+        <button id="proofread" type="button">Prüfen</button>
         <select id="rewrite-tool" aria-label="Rewrite style"></select>
-        <button id="rewrite" type="button">Rewrite</button>
+        <button id="rewrite" type="button">Umschreiben</button>
       </div>
 
       <div id="results" class="results" role="status" aria-live="polite"></div>

@@ -16,7 +16,7 @@
       },
       metaFor: (status) => ({
         icon: `lex-${status}.svg`,
-        label: "Lex status",
+        label: "Lex-Status",
         ariaLabel: `Lex status: ${status}`,
       }),
       resolveLexStatus: ({
@@ -979,7 +979,7 @@
     badge.setAttribute(
       "aria-label",
       status === "issues"
-        ? `Lex found ${count} ${count === 1 ? "issue" : "issues"}.`
+        ? `Lex hat ${count} Fehler gefunden.`
         : statusApi.metaFor(status).ariaLabel,
     );
   }
@@ -1099,7 +1099,7 @@
     const close = document.createElement("button");
     close.className = "close";
     close.appendChild(closeIcon());
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute("aria-label", "Schließen");
     close.addEventListener("click", () => {
       state.panelOpen = false;
       state.panelEl.hidden = true;
@@ -1112,27 +1112,27 @@
     if (state.checking) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I’m checking…";
+      empty.textContent = "Ich prüfe…";
       list.appendChild(empty);
     } else if (state.offline) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I can’t reach the local engine. Open Lexicon to reconnect.";
+      empty.textContent = "Ich erreiche die lokale Engine nicht. Öffne Lexicon, um neu zu verbinden.";
       list.appendChild(empty);
     } else if (state.disabled) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I’m paused.";
+      empty.textContent = "Ich pausiere.";
       list.appendChild(empty);
     } else if (state.error) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "Something went wrong. Try proofreading again.";
+      empty.textContent = "Etwas ist schiefgelaufen. Bitte noch einmal prüfen.";
       list.appendChild(empty);
     } else if (state.matches.length === 0) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "All clear. I found no issues.";
+      empty.textContent = "Alles gut. Ich habe keine Fehler gefunden.";
       list.appendChild(empty);
     } else {
       for (let i = 0; i < state.matches.length; i++) {
@@ -1156,7 +1156,7 @@
         suggestion.className = "suggestion";
         suggestion.textContent = match.replacements[0]
           ? `Suggestion: ${match.replacements[0]}`
-          : "No automatic fix — you can dismiss this.";
+          : "Keine automatische Korrektur. Du kannst den Hinweis verwerfen.";
         text.appendChild(message);
         text.appendChild(suggestion);
 
@@ -1166,13 +1166,13 @@
         if (match.replacements[0]) {
           const apply = document.createElement("button");
           apply.className = "apply";
-          apply.textContent = "Apply";
+          apply.textContent = "Annehmen";
           apply.addEventListener("click", () => state.onApply(i));
           actions.appendChild(apply);
         }
         const dismiss = document.createElement("button");
         dismiss.className = "dismiss";
-        dismiss.textContent = "Dismiss";
+        dismiss.textContent = "Verwerfen";
         dismiss.addEventListener("click", () => {
           if (typeof state.onDismiss === "function") state.onDismiss(i);
         });
@@ -1180,7 +1180,7 @@
         const dictionary = document.createElement("button");
         dictionary.className = "dictionary";
         dictionary.type = "button";
-        dictionary.textContent = "Add to Dictionary";
+        dictionary.textContent = "Ins Wörterbuch";
         dictionary.addEventListener("click", async () => {
           dictionary.disabled = true;
           const result = await Promise.resolve(
@@ -1278,7 +1278,7 @@
     } else {
       const none = document.createElement("p");
       none.className = "none";
-      none.textContent = "No automatic fix available";
+      none.textContent = "Keine automatische Korrektur";
       tip.appendChild(none);
     }
 
@@ -1287,7 +1287,7 @@
     const dismiss = document.createElement("button");
     dismiss.type = "button";
     dismiss.className = "dismiss";
-    dismiss.textContent = "Dismiss";
+    dismiss.textContent = "Verwerfen";
     dismiss.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -1302,7 +1302,7 @@
       const dictionary = document.createElement("button");
       dictionary.type = "button";
       dictionary.className = "dictionary";
-      dictionary.textContent = "Add to Dictionary";
+      dictionary.textContent = "Ins Wörterbuch";
       dictionary.addEventListener("click", async (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -1710,7 +1710,7 @@
     head.appendChild(title);
     const grip = document.createElement("span");
     grip.className = "drag-handle";
-    grip.setAttribute("title", "Drag to move panel");
+    grip.setAttribute("title", "Ziehen, um das Fenster zu verschieben");
     grip.setAttribute("aria-hidden", "true");
     grip.appendChild(dotsSixIcon());
     head.appendChild(grip);
@@ -1718,7 +1718,7 @@
     const close = document.createElement("button");
     close.className = "close";
     close.appendChild(closeIcon());
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute("aria-label", "Schließen");
     close.addEventListener("click", () => {
       state.panelOpen = false;
       state.panelEl.hidden = true;
@@ -1748,23 +1748,23 @@
       const empty = document.createElement("p");
       empty.className = "empty";
       empty.textContent = state.deepRunning
-        ? "Running a deeper clarity check…"
-        : "I’m checking…";
+        ? "Gründliche Prüfung läuft…"
+        : "Ich prüfe…";
       list.appendChild(empty);
     } else if (state.offline) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I can’t reach the local engine. Open Lexicon to reconnect.";
+      empty.textContent = "Ich erreiche die lokale Engine nicht. Öffne Lexicon, um neu zu verbinden.";
       list.appendChild(empty);
     } else if (state.disabled) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I’m paused.";
+      empty.textContent = "Ich pausiere.";
       list.appendChild(empty);
     } else if (state.error) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = state.deepError || "Something went wrong. Try proofreading again.";
+      empty.textContent = state.deepError || "Etwas ist schiefgelaufen. Bitte noch einmal prüfen.";
       list.appendChild(empty);
       if (state.deepError && typeof state.onDeepProofread === "function") {
         const retry = document.createElement("div");
@@ -1772,7 +1772,7 @@
         const run = document.createElement("button");
         run.className = "deep-run";
         run.type = "button";
-        run.textContent = "Try again";
+        run.textContent = "Erneut versuchen";
         run.addEventListener("click", () => state.onDeepProofread());
         retry.appendChild(run);
         list.appendChild(retry);
@@ -1781,19 +1781,19 @@
       const empty = document.createElement("p");
       empty.className = "empty";
       empty.textContent = state.deepEmptyNote
-        ? "Deep proofread found nothing more."
-        : "All clear. I found no issues.";
+        ? "Die gründliche Prüfung hat nichts weiter gefunden."
+        : "Alles gut. Ich habe keine Fehler gefunden.";
       list.appendChild(empty);
       if (state.deepOffer === "invite" && typeof state.onDeepProofread === "function") {
         const invite = document.createElement("div");
         invite.className = "deep-invite";
         const copy = document.createElement("p");
-        copy.textContent = "Want a second opinion on clarity and flow?";
+        copy.textContent = "Zweite Meinung zu Klarheit und Lesefluss?";
         invite.appendChild(copy);
         const run = document.createElement("button");
         run.className = "deep-run";
         run.type = "button";
-        run.textContent = "Run Deep Proofread";
+        run.textContent = "Gründlich prüfen";
         run.addEventListener("click", () => state.onDeepProofread());
         invite.appendChild(run);
         list.appendChild(invite);
@@ -1823,7 +1823,7 @@
         } else {
           const suggestion = document.createElement("p");
           suggestion.className = "suggestion";
-          suggestion.textContent = "No automatic fix — you can dismiss this.";
+          suggestion.textContent = "Keine automatische Korrektur. Du kannst den Hinweis verwerfen.";
           text.appendChild(suggestion);
         }
         row.appendChild(text);
@@ -1833,19 +1833,19 @@
         if (match.replacements[0]) {
           const apply = document.createElement("button");
           apply.className = "apply";
-          apply.textContent = "Apply";
+          apply.textContent = "Annehmen";
           apply.addEventListener("click", () => state.onApply(i));
           actions.appendChild(apply);
         }
         const dismiss = document.createElement("button");
         dismiss.className = "dismiss";
-        dismiss.textContent = "Dismiss";
+        dismiss.textContent = "Verwerfen";
         dismiss.addEventListener("click", () => state.onDismiss(i));
         actions.appendChild(dismiss);
         const dictionary = document.createElement("button");
         dictionary.className = "dictionary";
         dictionary.type = "button";
-        dictionary.textContent = "Add to Dictionary";
+        dictionary.textContent = "Ins Wörterbuch";
         dictionary.addEventListener("click", async () => {
           dictionary.disabled = true;
           const result = await Promise.resolve(
@@ -2096,7 +2096,7 @@
       const replace = document.createElement("button");
       replace.className = "ai-replace";
       replace.type = "button";
-      replace.textContent = "Replace selection";
+      replace.textContent = "Auswahl ersetzen";
       replace.disabled = Boolean(state.aiBusy);
       replace.addEventListener("click", () => {
         const pending = state.aiResult;
@@ -2304,7 +2304,7 @@
     } else {
       const none = document.createElement("p");
       none.className = "none";
-      none.textContent = "No automatic fix available";
+      none.textContent = "Keine automatische Korrektur";
       tip.appendChild(none);
     }
 
@@ -2313,7 +2313,7 @@
     const dismiss = document.createElement("button");
     dismiss.type = "button";
     dismiss.className = "dismiss";
-    dismiss.textContent = "Dismiss";
+    dismiss.textContent = "Verwerfen";
     dismiss.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -2328,7 +2328,7 @@
       const dictionary = document.createElement("button");
       dictionary.type = "button";
       dictionary.className = "dictionary";
-      dictionary.textContent = "Add to Dictionary";
+      dictionary.textContent = "Ins Wörterbuch";
       dictionary.addEventListener("click", async (event) => {
         event.preventDefault();
         event.stopPropagation();

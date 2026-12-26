@@ -570,21 +570,21 @@
   // re-probes the backend, so restarting the engine then retrying works.
   function deepErrorCopy(code) {
     if (code === "backend_unreachable" || code == null) {
-      return "Lexicon engine stopped responding. Restart it, then try again.";
+      return "Die Lexicon-Engine antwortet nicht mehr. Starte sie neu und versuche es noch einmal.";
     }
     if (code === "ai-status-unavailable") {
-      return "Could not reach the Lexicon engine. Restart it, then try again.";
+      return "Die Lexicon-Engine ist nicht erreichbar. Starte sie neu und versuche es noch einmal.";
     }
     if (code === "ai-not-configured") {
-      return "No AI model is ready. Set up the Lexicon engine, then try again.";
+      return "Kein KI-Modell bereit. Richte die Lexicon-Engine ein und versuche es noch einmal.";
     }
     if (code === "deep-proofread-unusable") {
-      return "The model returned no usable clarity edits. Try again.";
+      return "Das Modell hat keine brauchbaren Vorschläge geliefert. Versuche es noch einmal.";
     }
     if (code === "text-too-long") {
-      return "This field is too long for a deep proofread. Shorten it, then try again.";
+      return "Dieses Feld ist zu lang für die gründliche Prüfung. Kürze den Text und versuche es noch einmal.";
     }
-    return "Deep proofread failed. Try again.";
+    return "Die gründliche Prüfung ist fehlgeschlagen. Versuche es noch einmal.";
   }
 
   function showDeepError(state, code) {
