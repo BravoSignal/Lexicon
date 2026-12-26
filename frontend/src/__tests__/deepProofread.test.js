@@ -841,6 +841,29 @@ describe("executeDeepScan request IDs", () => {
 });
 
 describe("mergeHybridDeepMatches", () => {
+  it.each([
+    ["documnet errors", "documnet", "documnet"],
+    ["Dokumnet gesehen", "Dokumnet", "Dokumnet"],
+  ])("drops an AI edit that turns '%s' into '%s'", (original, replacement, typo) => {
+    const baselineMatches = [{ offset: 4, length: typo.length, replacements: ["fixed"] }];
+    const deepMatches = [
+      { offset: 4, length: original.length, original, replacements: [replacement] },
+    ];
+    const merged = mergeHybridDeepMatches({ baselineMatches, deepMatches });
+    expect(merged).toHaveLength(1);
+    expect(merged[0].engine).toBe("proofread");
+  });
+
+  it("keeps an AI edit that removes a flagged duplicate word", () => {
+    const baselineMatches = [{ offset: 0, length: 7, replacements: ["the"] }];
+    const deepMatches = [
+      { offset: 0, length: 11, original: "the the cat", replacements: ["the cat"] },
+    ];
+    const merged = mergeHybridDeepMatches({ baselineMatches, deepMatches });
+    expect(merged).toHaveLength(1);
+    expect(merged[0].engine).toBe("ai");
+  });
+
   it("preserves baseline matches and adds unique AI suggestions", () => {
     const baselineMatches = [
       { offset: 0, length: 5, message: "Grammar issue", replacements: ["There"] },

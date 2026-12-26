@@ -1172,6 +1172,43 @@ export function shouldClearDeepResults({  running,
   return isDeepSnapshotStale(currentText, snapshotText);
 }
 
+// True when `shorter` is `longer` with words removed and nothing else changed.
+function onlyDeletesWords(longer, shorter) {
+  const source = tokenizeWords(longer);
+  const result = tokenizeWords(shorter);
+  if (result.length >= source.length) {
+    return false;
+  }
+  let next = 0;
+  for (const word of source) {
+    if (word === result[next]) {
+      next += 1;
+    }
+  }
+  return next === result.length;
+}
+
+// An AI edit that removes words but leaves a flagged error in place would
+// delete correct text and keep the mistake (issue #73).
+function dropsWordsAndKeepsError(aiMatch, baselineMatches) {
+  const original = String(aiMatch.original ?? "");
+  const replacement = aiMatch.replacements?.[0];
+  if (!original || typeof replacement !== "string" || !onlyDeletesWords(original, replacement)) {
+    return false;
+  }
+  const aiOffset = Number(aiMatch.offset) || 0;
+  const remaining = ` ${tokenizeWords(replacement).join(" ")} `;
+  return baselineMatches.some((baseMatch) => {
+    const start = (Number(baseMatch.offset) || 0) - aiOffset;
+    const end = start + (Number(baseMatch.length) || 0);
+    if (start < 0 || end > original.length) {
+      return false;
+    }
+    const flagged = tokenizeWords(original.slice(start, end));
+    return flagged.length > 0 && remaining.includes(` ${flagged.join(" ")} `);
+  });
+}
+
 export function mergeHybridDeepMatches({
   baselineMatches = [],
   deepMatches = [],
@@ -1218,7 +1255,7 @@ export function mergeHybridDeepMatches({
         aiLength,
       ),
     );
-    if (contained) {
+    if (contained || dropsWordsAndKeepsError(aiMatch, taggedBaseline)) {
       continue;
     }
     // Suppress baseline spans this rewrite fully covers. Accepting it
