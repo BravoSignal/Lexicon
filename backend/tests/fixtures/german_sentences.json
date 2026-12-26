@@ -1,0 +1,64 @@
+{
+ "errors": [
+  {
+   "text": "Ich habe das Dokumnet gestern gelesen.",
+   "expected": "Dokument"
+  },
+  {
+   "text": "Kannst du mir die Datei schiken?",
+   "expected": "schicken"
+  },
+  {
+   "text": "Ich glaube das er morgen kommt.",
+   "expected": "dass"
+  },
+  {
+   "text": "Er hat einen neue Wagen gekauft.",
+   "expected": "neuen"
+  },
+  {
+   "text": "Wir sehen uns nächste woche.",
+   "expected": "Woche"
+  },
+  {
+   "text": "Das ist der Mann, dem ich gestern gesehen habe.",
+   "expected": "den"
+  },
+  {
+   "text": "Sie sind seid gestern hier.",
+   "expected": "seit"
+  },
+  {
+   "text": "Ich freue mich auf das treffen.",
+   "expected": "Treffen"
+  },
+  {
+   "text": "Wenn du Zeit hast ruf mich an.",
+   "expected": "hast,"
+  },
+  {
+   "text": "Das Ergebnis ist besser wie erwartet.",
+   "expected": "als"
+  },
+  {
+   "text": "Wir treffen uns wegen dem Termin.",
+   "expected": "des Termins"
+  },
+  {
+   "text": "Er ist grösser als ich.",
+   "expected": "größer"
+  }
+ ],
+ "clean": [
+  "Kannst du mir die Datei bis Freitag schicken?",
+  "Ich glaube, dass er morgen kommt.",
+  "Frau Özdemir wohnt seit 2019 in Castrop-Rauxel.",
+  "Die Rechnung über 1.249,50 € geht an info@beispiel.de.",
+  "Mehr dazu steht auf https://www.beispiel.de/hilfe.",
+  "Wir haben das Meeting auf 14:30 Uhr verschoben.",
+  "Liebe Grüße aus Hamburg",
+  "Hast du das Update schon installiert?",
+  "Trotz des Regens sind wir spazieren gegangen.",
+  "Die Geschäftsführung der KFZ-Werkstatt ist informiert."
+ ]
+}
