@@ -152,6 +152,8 @@
     ".badge .status-icon{display:block;width:100%;height:100%;border-radius:7px;object-fit:contain;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.18));pointer-events:none}" +
     ".badge.checking .status-icon{animation:lex-status-pulse 1.25s ease-in-out infinite}" +
     ".badge .issue-count{position:absolute;right:-4px;bottom:-4px;min-width:14px;height:14px;padding:0 3px;border:1px solid #ffffff;border-radius:7px;background:#9f2f2d;color:#ffffff;font:700 9px/12px -apple-system,BlinkMacSystemFont,\"Segoe UI\",Helvetica,Arial,sans-serif;text-align:center}" +
+    ".badge .status-mark{position:absolute;right:-4px;bottom:-4px;min-width:14px;height:14px;padding:0 3px;border:1px solid #ffffff;border-radius:7px;background:#346538;color:#ffffff;font:700 9px/12px -apple-system,BlinkMacSystemFont,\"Segoe UI\",Helvetica,Arial,sans-serif;text-align:center}" +
+    ".badge .status-mark.checking{background:#5f5e5b}" +
     "@keyframes lex-status-pulse{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}" +
     "@media (prefers-reduced-motion:reduce){.badge.checking .status-icon{animation:none}}" +
     `.panel{position:fixed;width:${PANEL_WIDTH}px;max-height:${PANEL_MAX_HEIGHT}px;pointer-events:auto;` +
@@ -641,6 +643,18 @@
       }
     }
 
+    // Open above the whole field when there is room, so no text is covered.
+    if (fieldRect) {
+      const above = fieldRect.top - PANEL_GAP - height;
+      if (above >= 8) {
+        return {
+          left,
+          top: above,
+          bottom: window.innerHeight - fieldRect.top + PANEL_GAP,
+        };
+      }
+    }
+
     // For short fields, move the panel so it does not cover the text.
     if (fieldRect && fieldRect.height < PANEL_MAX_HEIGHT) {
       const overlapsField =
@@ -946,6 +960,14 @@
       countEl.textContent = String(count);
       countEl.setAttribute("aria-hidden", "true");
       badge.appendChild(countEl);
+    }
+    const mark = { "all-clear": "✓", checking: "…" }[status];
+    if (mark) {
+      const markEl = document.createElement("span");
+      markEl.className = `status-mark ${status}`;
+      markEl.textContent = mark;
+      markEl.setAttribute("aria-hidden", "true");
+      badge.appendChild(markEl);
     }
     if (badge.dataset) badge.dataset.lexStatus = status;
     badge.title = statusApi.messageFor(status, {
@@ -1446,13 +1468,38 @@
     );
   }
 
+  // Move the badge left of any page button it would cover, such as Send.
+  function avoidButtons(position, field) {
+    const doc = field?.ownerDocument;
+    if (!position || typeof doc?.elementsFromPoint !== "function") return position;
+    const { top } = position;
+    let { left } = position;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      let button = null;
+      for (const x of [left + 2, left + BADGE_SIZE / 2, left + BADGE_SIZE - 2]) {
+        for (const y of [top + 2, top + BADGE_SIZE / 2, top + BADGE_SIZE - 2]) {
+          const hit = doc
+            .elementsFromPoint(x, y)
+            .map((element) =>
+              element.closest?.('button,[role="button"],input[type="submit"]'),
+            )
+            .find((element) => element && !element.contains(field));
+          button = button || hit || null;
+        }
+      }
+      if (!button) break;
+      left = button.getBoundingClientRect().left - BADGE_SIZE - 4;
+    }
+    return { left: Math.max(8, left), top };
+  }
+
   function fieldPosition(state, skipObserverSync = false) {
     if (!state) return;
     const info = visibleFieldInfo(state.field);
     state.clipTargets = info ? info.clipTargets : [state.field];
     state.shadowScrollers = info ? info.shadowScrollers : [];
     if (!skipObserverSync) syncFieldObservers();
-    const badge = badgePosition(state.field, info);
+    const badge = avoidButtons(badgePosition(state.field, info), state.field);
     if (!info || !info.visibleRect || !badge) {
       state.badgeGroupEl.style.display = "none";
       state.badgeEl.style.display = "none";
@@ -2133,8 +2180,11 @@
     fieldPosition(state);
   }
 
+  // A click right after hovering keeps the list open.
   function fieldTogglePanel(state) {
-    if (state.panelOpen) {
+    const fromHover = state.hoverOpened;
+    state.hoverOpened = false;
+    if (state.panelOpen && !fromHover) {
       state.panelOpen = false;
       state.panelEl.hidden = true;
     } else {
@@ -2361,6 +2411,11 @@
       const badge = document.createElement("div");
       badge.className = "badge";
       bindBadgeActivation(badge, () => fieldTogglePanel(state));
+      badge.addEventListener("mouseenter", () => {
+        if (state.panelOpen || state.aiPanelOpen) return;
+        fieldOpenPanel(state);
+        state.hoverOpened = true;
+      });
       badgeGroup.appendChild(badge);
       state.badgeEl = badge;
 

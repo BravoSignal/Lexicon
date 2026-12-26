@@ -15,6 +15,8 @@
   // Longest text for one request. Keep it equal to MAX_TEXT_CHARS in
   // background.js. This classic script cannot import that module.
   const MAX_TEXT_CHARS = 50_000;
+  // The word being typed stays unmarked until this pause is over.
+  const TYPING_GRACE_MS = 2000;
   const fieldStates = new Map();
   const observedFields = new Set();
   const checkQueue = [];
@@ -454,14 +456,9 @@
     hideStateVisuals(state);
   }
 
-  // Mirror shouldOfferDeep in shared/deepProofread.js. The content
-  // script loads as a classic script, so it cannot import the module.
-  // Every All clear invites the deeper check. Auto-run still needs an
-  // accepted fix plus the toggle.
-  function offerDeep(state) {
-    if (state.activity === "apply" && deepAutoRun) {
-      return "auto";
-    }
+  // Every All clear invites the full check. Automatic AI runs cover only
+  // changed sentences (checkChangedSentences).
+  function offerDeep() {
     return "invite";
   }
 
@@ -631,7 +628,22 @@
 
   function applyHighlight(state, matches) {
     if (!state.visible || !fieldIsAttached(state.field)) return 0;
-    const cleaned = filterDismissed(validMatches(matches), state);
+    const all = filterDismissed(
+      validMatches(withAiMatches(state, matches)),
+      state,
+    );
+    const cleaned = all.filter((match) => !isBeingTyped(match, state));
+    if (state.typingTimer) clearTimeout(state.typingTimer);
+    state.typingTimer = null;
+    if (cleaned.length < all.length) {
+      const text = state.text;
+      state.typingTimer = setTimeout(() => {
+        state.typingTimer = null;
+        if (state.text !== text || fieldStates.get(state.field) !== state) return;
+        state.typing = null;
+        applyHighlight(state, all);
+      }, TYPING_GRACE_MS);
+    }
     // Original text feeds the panel diff rows. Deep matches already
     // carry it; grammar matches slice it from the field text.
     for (const match of cleaned) {
@@ -651,17 +663,19 @@
     state.offline = false;
     state.error = "";
     state.checkedText = state.text;
+    checkChangedSentences(state);
     if (cleaned.length === 0) {
       // A pending invite survives later empty rechecks. The post-apply
       // verification check used to consume the one-shot activity and
       // wipe the invite about a second after it appeared.
-      const fresh = offerDeep(state);
+      const fresh = offerDeep();
       const unmuted = fresh !== "none" ? fresh : state.pendingOffer;
       // A deep run that just found nothing leaves its note instead of
       // re-inviting. Typing clears the note and the invite returns.
-      const offer = unmuted === "invite" && state.deepEmptyNote ? "none" : unmuted;
+      const offer =
+        unmuted === "invite" && state.deepEmptyNote ? "none" : unmuted;
       state.activity = null;
-      state.pendingOffer = offer === "auto" ? "none" : offer;
+      state.pendingOffer = offer;
       state.deepOffer = offer === "invite" ? "invite" : "none";
       squiggle.clearFieldSquiggles(state.field);
       suggestions.showField(state.field, [], {
@@ -671,9 +685,6 @@
         deepRunning: false,
         deepEmptyNote: state.deepEmptyNote,
       });
-      if (offer === "auto") {
-        runDeepProofread(state);
-      }
       return 0;
     }
     state.pendingOffer = "none";
@@ -1345,7 +1356,9 @@
     ) {
       return;
     }
+    const previousText = state.text;
     refreshStateText(state);
+    state.typing = { end: editEnd(previousText, state.text), at: Date.now() };
     if (!state.text.trim()) {
       invalidateCheck(state);
       state.matches = null;
@@ -1356,6 +1369,124 @@
       return;
     }
     scheduleFieldCheck(state);
+  }
+
+  // Offset just behind the last changed character.
+  function editEnd(before, after) {
+    const previous = String(before || "");
+    const next = String(after || "");
+    const limit = Math.min(previous.length, next.length);
+    let start = 0;
+    while (start < limit && previous[start] === next[start]) start += 1;
+    let tail = 0;
+    while (
+      tail < limit - start &&
+      previous[previous.length - 1 - tail] === next[next.length - 1 - tail]
+    ) {
+      tail += 1;
+    }
+    return next.length - tail;
+  }
+
+  function isBeingTyped(match, state) {
+    const typing = state.typing;
+    if (!typing || Date.now() - typing.at >= TYPING_GRACE_MS) return false;
+    const end = match.offset + match.length;
+    return (
+      typing.end > match.offset &&
+      typing.end <= end &&
+      !/[\s.,;:!?)]/.test(state.text[typing.end - 1] || "")
+    );
+  }
+
+  // Automatic AI check: only sentences that have no cached answer go to the
+  // model, so unchanged text is never checked twice.
+  function sentencesOf(text) {
+    const sentences = [];
+    for (const hit of String(text || "").matchAll(/[^.!?\n]+[.!?]*/g)) {
+      const value = hit[0].trim();
+      if (!value) continue;
+      sentences.push({
+        value,
+        offset: hit.index + hit[0].indexOf(value),
+      });
+    }
+    return sentences;
+  }
+
+  // Cached AI fixes placed into the current text. Grammar matches win over
+  // overlapping AI ones. An AI fix must not drop a dictionary word.
+  function withAiMatches(state, matches) {
+    const base = (matches || []).filter((match) => !match.auto);
+    if (!deepAutoRun || !state.aiCache) return base;
+    const merged = base.slice();
+    for (const sentence of sentencesOf(state.text)) {
+      for (const fix of state.aiCache.get(sentence.value) || []) {
+        const offset = sentence.offset + fix.offset;
+        const length = fix.original.length;
+        const overlaps = merged.some(
+          (match) =>
+            offset < match.offset + match.length &&
+            match.offset < offset + length,
+        );
+        const losesWord = [...userDictionary].some(
+          (word) =>
+            fix.original.toLowerCase().includes(word) &&
+            !fix.replacements[0].toLowerCase().includes(word),
+        );
+        if (overlaps || losesWord) continue;
+        merged.push({ ...fix, id: `auto-${offset}`, offset, length });
+      }
+    }
+    return merged.sort((left, right) => left.offset - right.offset);
+  }
+
+  async function checkChangedSentences(state) {
+    if (!deepAutoRun || state.aiRunning || !state.text) return;
+    if (state.text.length > MAX_TEXT_CHARS) return;
+    state.aiCache = state.aiCache || new Map();
+    const pending = [
+      ...new Set(
+        sentencesOf(state.text)
+          .map((sentence) => sentence.value)
+          .filter((value) => !state.aiCache.has(value) && /\s/.test(value)),
+      ),
+    ].slice(0, 20);
+    if (!pending.length) return;
+    state.aiRunning = true;
+    let response;
+    try {
+      response = await browser.runtime.sendMessage({
+        type: "lexicon:deep-proofread",
+        text: pending.join("\n"),
+        baseline: [],
+      });
+    } catch {
+      response = null;
+    }
+    state.aiRunning = false;
+    // No model or a failed run: stay quiet and try again after the next edit.
+    if (!response?.ok) return;
+    for (const value of pending) {
+      state.aiCache.set(
+        value,
+        (response.matches || []).flatMap((match) => {
+          const offset = value.indexOf(match.original);
+          if (!match.original || offset < 0 || !match.replacements?.[0]) return [];
+          return [{ ...match, offset, deep: true, auto: true }];
+        }),
+      );
+    }
+    if (
+      fieldStates.get(state.field) !== state ||
+      !state.visible ||
+      !state.matches ||
+      !fieldIsAttached(state.field) ||
+      editable.extractEditableText(state.field).text !== state.text
+    ) {
+      return;
+    }
+    applyHighlight(state, state.matches);
   }
 
   function onFieldBeforeInput(state, event) {
