@@ -66,14 +66,20 @@ class Overlay:
         window.overrideredirect(True)
         window.attributes("-topmost", True)
         window.click_through = click_through
+        # Tk takes the focus on every deiconify(). So Tk maps the window once,
+        # off screen, and Windows hides and shows it from then on.
+        window.geometry("+-32000+-32000")
+        window.update()
+        win.style_window(window.winfo_id(), click_through)
+        window.withdraw = lambda: win.show_window(window.winfo_id(), False)
         window.withdraw()
         return window
 
     def _show(self, window):
-        window.deiconify()
         window.update_idletasks()
-        # Tk can reset the styles when it shows a window, so set them each time.
+        # Tk can reset the styles, so set them each time.
         win.style_window(window.winfo_id(), window.click_through)
+        win.show_window(window.winfo_id(), True)
 
     # --- loop -------------------------------------------------------------
 
@@ -253,7 +259,8 @@ class Overlay:
 
     def correct_selection(self):
         """Hotkey for programs that give text but no positions."""
-        box = self.desktop.focused_text_box()
+        # The last box first: releasing Alt may already have moved the focus.
+        box = self.box or self.desktop.focused_text_box()
         if not box or core.is_excluded(win.process_name(box.pid), self.settings["excluded"]):
             return
         text = box.selection()
@@ -264,7 +271,14 @@ class Overlay:
             fixed = fixed[: match.offset] + match.replacement + fixed[match.offset + match.length :]
         while not win.hotkey_released():
             time.sleep(0.02)
-        if fixed != text and box.selection() == text:
+        if fixed == text:
+            return
+        # Releasing Alt opens the menu bar in some programs (Notepad).
+        time.sleep(0.1)
+        box.element.SetFocus()
+        time.sleep(0.1)
+        focused = self.desktop.focused_text_box()
+        if focused and focused.identity == box.identity and box.selection() == text:
             win.type_text(fixed)
 
     def add_word(self, word: str):

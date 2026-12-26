@@ -1,4 +1,4 @@
-# Lexicon overlay (first version, not yet tested on Windows)
+# Lexicon overlay (first version, tested in a Chrome text field and in Notepad)
 
 German proofreading in other Windows programs: red lines, a badge and a card.
 Uses LanguageTool only, no AI model yet.

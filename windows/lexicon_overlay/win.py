@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import os
 import threading
+import time
 from ctypes import wintypes
 
 import comtypes.client
@@ -143,13 +144,13 @@ class _Input(ctypes.Structure):
 def type_text(text: str) -> None:
     """Type over the current selection, independent of the keyboard layout."""
     data = text.encode("utf-16-le")
-    events = []
+    # The Windows 11 Notepad garbles keys that arrive faster than about 30 ms.
     for i in range(0, len(data), 2):
         unit = int.from_bytes(data[i : i + 2], "little")
         for flags in (0x0004, 0x0004 | 0x0002):
-            events.append(_Input(type=1, ki=_KeyboardInput(0, unit, flags, 0, 0)))
-    array = (_Input * len(events))(*events)
-    user32.SendInput(len(events), array, ctypes.sizeof(_Input))
+            event = _Input(type=1, ki=_KeyboardInput(0, unit, flags, 0, 0))
+            user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(_Input))
+            time.sleep(0.02)
 
 
 def style_window(window_id: int, click_through: bool) -> None:
@@ -160,6 +161,12 @@ def style_window(window_id: int, click_through: bool) -> None:
     if click_through:
         style |= 0x00080000 | 0x00000020  # layered, transparent
     user32.SetWindowLongW(handle, -20, style)
+
+
+def show_window(window_id: int, visible: bool) -> None:
+    """Show or hide without activating."""
+    handle = user32.GetParent(window_id) or window_id
+    user32.ShowWindow(handle, 8 if visible else 0)  # SW_SHOWNA, SW_HIDE
 
 
 def listen_hotkey(pressed: threading.Event) -> None:
