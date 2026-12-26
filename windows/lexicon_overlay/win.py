@@ -163,6 +163,19 @@ def style_window(window_id: int, click_through: bool) -> None:
     user32.SetWindowLongW(handle, -20, style)
 
 
+def dpi_scale() -> float:
+    return user32.GetDpiForSystem() / 96
+
+
+def round_corners(window_id: int) -> None:
+    """Smooth rounded corners and a shadow, on Windows 11."""
+    handle = user32.GetParent(window_id) or window_id
+    value = ctypes.c_int(2)  # DWMWCP_ROUND
+    ctypes.WinDLL("dwmapi").DwmSetWindowAttribute(
+        handle, 33, ctypes.byref(value), ctypes.sizeof(value)
+    )
+
+
 def show_window(window_id: int, visible: bool) -> None:
     """Show or hide without activating."""
     handle = user32.GetParent(window_id) or window_id

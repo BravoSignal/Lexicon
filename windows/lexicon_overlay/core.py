@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-PAUSE_SECONDS = 0.7
-TYPING_GRACE_SECONDS = 2.0
+PAUSE_SECONDS = 0.25
+TYPING_GRACE_SECONDS = 1.0
 MAX_CHARS = 20_000
 # Our own windows and places where reading text is unwanted.
 ALWAYS_EXCLUDED = ("keepass.exe", "keepassxc.exe", "1password.exe", "bitwarden.exe")
@@ -72,44 +72,101 @@ def apply_order(matches: list[Match]) -> list[Match]:
     return ordered
 
 
+def lines_of(text: str) -> list[tuple[int, str]]:
+    """Each line with its offset."""
+    found, offset = [], 0
+    for line in text.split("\n"):
+        found.append((offset, line))
+        offset += len(line) + 1
+    return found
+
+
+def carry_over(matches: list[Match], before: str, after: str) -> list[Match]:
+    """Keep the marks an edit did not touch, so they do not flicker."""
+    end = edit_end(before, after)
+    delta = len(after) - len(before)
+    start = 0
+    while start < min(len(before), len(after)) and before[start] == after[start]:
+        start += 1
+    kept = []
+    for match in matches:
+        if match.offset + match.length < start:
+            kept.append(match)
+        elif match.offset >= end - delta:
+            kept.append(replace(match, offset=match.offset + delta))
+    return kept
+
+
 @dataclass
 class TextState:
-    """Follows the text of the focused box."""
+    """Follows the text of the focused box.
+
+    Results are cached per line, so only changed lines are checked again.
+    """
 
     text: str = ""
     changed_at: float = 0.0
     typed_end: int = -1
-    checked: str | None = None
+    cache: dict[str, list[Match]] = field(default_factory=dict)
     matches: list[Match] = field(default_factory=list)
 
     def update(self, text: str, now: float) -> bool:
         if text == self.text:
             return False
-        self.typed_end = edit_end(self.text, text) if self.text else -1
-        self.text, self.changed_at, self.matches = text, now, []
+        before, self.text = self.text, text
+        self.typed_end = edit_end(before, text) if before else -1
+        self.changed_at = now
+        self.matches = carry_over(self.matches, before, text)
+        if not self.missing():
+            self._compose()
         return True
 
-    def needs_check(self, now: float) -> bool:
-        return (
-            bool(self.text.strip())
-            and len(self.text) <= MAX_CHARS
-            and self.checked != self.text
-            and now - self.changed_at >= PAUSE_SECONDS
+    def missing(self) -> list[str]:
+        """Lines without a result."""
+        if len(self.text) > MAX_CHARS:
+            return []
+        return list(
+            dict.fromkeys(
+                line for _, line in lines_of(self.text)
+                if line.strip() and line not in self.cache
+            )
         )
 
-    def set_result(self, text: str, matches: list[Match]) -> None:
-        self.checked = text
-        if text == self.text:
-            self.matches = matches
+    @property
+    def pending(self) -> bool:
+        return bool(self.missing())
+
+    def needs_check(self, now: float) -> bool:
+        return self.pending and now - self.changed_at >= PAUSE_SECONDS
+
+    def set_result(self, lines: list[str], matches: list[Match]) -> None:
+        """Take the matches of the lines, joined with line breaks."""
+        for offset, line in lines_of("\n".join(lines)):
+            self.cache[line] = [
+                replace(m, offset=m.offset - offset)
+                for m in matches
+                if offset <= m.offset < offset + len(line)
+            ]
+        if not self.missing():
+            self._compose()
+
+    def recheck(self) -> None:
+        self.cache.clear()
+        self.matches = []
+
+    def _compose(self) -> None:
+        self.matches = [
+            replace(m, offset=m.offset + offset)
+            for offset, line in lines_of(self.text)
+            for m in self.cache.get(line, [])
+        ]
 
     def visible(self, now: float) -> list[Match]:
         """All matches except the word that is being typed."""
-        if self.checked != self.text:
-            return []
         if now - self.changed_at >= TYPING_GRACE_SECONDS:
             return self.matches
         end = self.typed_end
-        typing = end > 0 and self.text[end - 1] not in " \n.,;:!?)"
+        typing = end > 0 and self.text[end - 1 : end] not in ("", " ", "\n", ".", ",", ";", ":", "!", "?", ")")
         return [
             m for m in self.matches
             if not (typing and m.offset < end <= m.offset + m.length)

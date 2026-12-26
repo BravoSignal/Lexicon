@@ -10,14 +10,16 @@ import time
 import tkinter as tk
 from pathlib import Path
 
-from . import core, win
+from PIL import ImageTk
+
+from . import core, ui, win
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import languagetool  # noqa: E402
 
 CLEAR = "#ff00ff"  # drawn as fully transparent
-RED, GREEN, GREY, DARK = "#9f2f2d", "#346538", "#5f5e5b", "#111111"
-POLL_MS = 150
+RED = "#e5484d"
+POLL_MS = 80
 SETTINGS = Path(os.environ.get("APPDATA", ".")) / "Lexicon" / "overlay.json"
 
 
@@ -54,12 +56,24 @@ class Overlay:
         self.canvas = tk.Canvas(self.lines, bg=CLEAR, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
 
+        self.scale = win.dpi_scale()
+        self.dismissed = set()
+        self.card_open = False
+        self.card_entered = False
+        self.card_left_at = None
+        self.hits = []
+        self.badge_key = None
+
         self.badge = self._window()
-        self.badge_label = tk.Label(self.badge, fg="white", font=("Segoe UI", 9, "bold"), width=3)
+        self.badge_label = tk.Label(self.badge, borderwidth=0, cursor="hand2")
         self.badge_label.pack()
-        self.badge_label.bind("<Enter>", lambda _e: self.show_card())
+        self.badge_label.bind("<Enter>", lambda _e: self.card_open or self.show_card())
         self.badge_label.bind("<Button-1>", lambda _e: self.show_card())
         self.card = self._window()
+        self.card_label = tk.Label(self.card, borderwidth=0)
+        self.card_label.pack()
+        self.card_label.bind("<Button-1>", self.click_card)
+        self.card_label.bind("<Motion>", self.hover_card)
 
     def _window(self, click_through: bool = False) -> tk.Toplevel:
         window = tk.Toplevel(self.root)
@@ -80,6 +94,8 @@ class Overlay:
         # Tk can reset the styles, so set them each time.
         win.style_window(window.winfo_id(), window.click_through)
         win.show_window(window.winfo_id(), True)
+        if not window.click_through:
+            win.round_corners(window.winfo_id())
 
     # --- loop -------------------------------------------------------------
 
@@ -106,39 +122,53 @@ class Overlay:
             return
         if not self.box or self.box.identity != box.identity:
             self.state, self.undo = core.TextState(), None
-            self.card.withdraw()
+            self.close_card()
         self.box = box
         now = time.monotonic()
-        if self.result:
-            self.state.set_result(*self.result)
+        fresh = self.result
+        if fresh:
+            self.state.set_result(*fresh)
             self.result = None
         if self.state.update(box.text(core.MAX_CHARS), now):
-            self.card.withdraw()
+            self.close_card()
         if self.state.needs_check(now) and not self.checking:
             self.checking = True
-            threading.Thread(target=self._check, args=(self.state.text,), daemon=True).start()
-        self.draw(self.state.visible(now))
+            lines = self.state.missing()
+            threading.Thread(target=self._check, args=(lines,), daemon=True).start()
+        self.draw(self.visible(now), now)
+        if fresh and self.card_open:
+            self.show_card()
+        self.auto_close(now)
 
-    def _check(self, text: str):
+    def visible(self, now: float):
+        text = self.state.text
+        return [
+            m for m in self.state.visible(now)
+            if (text[m.offset : m.offset + m.length], m.message) not in self.dismissed
+        ]
+
+    def _check(self, lines: list[str]):
+        text = "\n".join(lines)
         try:
             words = {w.lower() for w in self.settings["dictionary"]}
             raw = languagetool.check_text(text, "de-DE")
-            self.result = (text, core.to_matches(text, raw, words))
+            self.result = (lines, core.to_matches(text, raw, words))
         except Exception as exc:
             print(f"check failed: {exc}", file=sys.stderr)
-            self.result = (text, [])
+            time.sleep(2)  # do not hammer a checker that is down
         finally:
             self.checking = False
 
     # --- drawing ----------------------------------------------------------
 
     def hide(self):
-        self.drawn = None
+        self.drawn = self.badge_key = None
         self.spans = []
-        for window in (self.lines, self.badge, self.card):
+        self.close_card()
+        for window in (self.lines, self.badge):
             window.withdraw()
 
-    def draw(self, matches):
+    def draw(self, matches, now: float):
         left, top, right, bottom = self.box.bounds()
         self.spans, lines = [], []
         for match in matches:
@@ -150,69 +180,117 @@ class Overlay:
                 if top <= y + h <= bottom + 2:
                     left_end = x - self.origin_x
                     lines.append((left_end, y + h - self.origin_y, left_end + w))
-        pending = self.state.checked != self.state.text
-        picture = (tuple(lines), len(matches), pending, left, top, right, bottom)
-        if picture == self.drawn:
+        self.draw_badge(len(matches), now, right, bottom)
+        if tuple(lines) == self.drawn:
             return
-        self.drawn = picture
+        self.drawn = tuple(lines)
         self.canvas.delete("all")
+        step = 3 * self.scale
         for x1, y, x2 in lines:
             points, x, up = [], x1, False
             while x <= x2:
-                points += [x, y - (3 if up else 0)]
-                x, up = x + 3, not up
+                points += [x, y - (step if up else 0)]
+                x, up = x + step, not up
             if len(points) >= 4:
-                self.canvas.create_line(*points, fill=RED, width=1)
+                self.canvas.create_line(*points, fill=RED, width=max(1, round(self.scale)))
         self._show(self.lines)
+
+    def draw_badge(self, count: int, now: float, right: int, bottom: int):
+        """The dots show from the first keystroke until the result is there."""
         if not self.state.text.strip():
+            self.badge_key = None
             self.badge.withdraw()
             return
-        if pending:
-            self.badge_label.config(text="…", bg=GREY)
-        elif matches:
-            self.badge_label.config(text=str(len(matches)), bg=RED)
-        else:
-            self.badge_label.config(text="✓", bg=GREEN)
+        mode = "checking" if self.state.pending else "issues" if count else "clean"
+        frame = int(now * 4) % 3 if mode == "checking" else 0
         # Bottom right, left of the place where send buttons usually sit.
-        self.badge.geometry(f"+{right - 90}+{bottom - 28}")
-        self._show(self.badge)
+        x = right - round(96 * self.scale)
+        y = bottom - round((ui.BADGE + 4) * self.scale)
+        key = (mode, count, frame, x, y)
+        if key == self.badge_key:
+            return
+        shown = self.badge_key is not None
+        self.badge_key = key
+        self.badge_image = ImageTk.PhotoImage(ui.badge(mode, count, frame, self.scale))
+        self.badge_label.config(image=self.badge_image)
+        self.badge.geometry(f"+{x}+{y}")
+        if not shown:
+            self._show(self.badge)
 
     def show_card(self):
-        for child in self.card.winfo_children():
-            child.destroy()
-        frame = tk.Frame(self.card, bg="white", highlightbackground=GREY, highlightthickness=1)
-        frame.pack()
-        head = tk.Frame(frame, bg="white")
-        head.pack(fill="x", padx=8, pady=6)
-        if len(self.spans) > 1:
-            self._button(head, "Alle annehmen", self.accept_all, DARK)
-        if self.undo and self.undo[0] == self.state.text:
-            self._button(head, "Rückgängig", self.undo_last)
-        self._button(head, "×", self.card.withdraw)
-        for match, _span in self.spans[:8]:
-            row = tk.Frame(frame, bg="white")
-            row.pack(fill="x", padx=8, pady=2)
-            word = self.state.text[match.offset : match.offset + match.length]
-            tk.Label(row, text=f"{word}  →  {match.replacement}", bg="white").pack(side="left")
-            self._button(row, "Annehmen", lambda m=match: self.accept([m]), side="right")
-            self._button(row, "Ins Wörterbuch", lambda w=word: self.add_word(w), side="right")
-        if not self.spans and not self.undo:
-            tk.Label(frame, text="Keine Fehler gefunden.", bg="white").pack(padx=8, pady=6)
-        name = win.process_name(self.box.pid) if self.box else ""
-        if name:
-            self._button(frame, f"In {name} ausschalten", lambda: self.exclude(name))
-        self.card.update_idletasks()
+        if not self.box:
+            return
+        text = self.state.text
+        rows = [
+            ui.Row(text[m.offset : m.offset + m.length], m.replacement, m.message)
+            for m, _span in self.spans
+        ]
+        can_undo = bool(self.undo and self.undo[0] == text)
+        picture, self.hits = ui.card(
+            rows, can_undo, win.process_name(self.box.pid), self.scale
+        )
+        self.card_image = ImageTk.PhotoImage(picture)
+        self.card_label.config(image=self.card_image)
         _left, top, right, _bottom = self.box.bounds()
-        x = max(0, right - self.card.winfo_reqwidth())
-        y = max(0, top - self.card.winfo_reqheight() - 6)
-        self.card.geometry(f"+{x}+{y}")
+        x = max(0, right - picture.width)
+        y = max(0, top - picture.height - 6)
+        self.card.geometry(f"{picture.width}x{picture.height}+{x}+{y}")
+        if not self.card_open:
+            self.card_entered, self.card_left_at = False, None
+        self.card_open = True
         self._show(self.card)
 
-    def _button(self, parent, label, command, color=None, side="left"):
-        options = {"bg": color, "fg": "white"} if color else {}
-        tk.Button(parent, text=label, command=command, relief="groove", **options).pack(
-            side=side, padx=2, pady=2
+    def close_card(self):
+        self.card_open = False
+        self.card.withdraw()
+
+    def auto_close(self, now: float):
+        """Close the card after the pointer has left it."""
+        if not self.card_open:
+            return
+        x, y = self.root.winfo_pointerxy()
+        inside = any(
+            w.winfo_rootx() <= x <= w.winfo_rootx() + w.winfo_width()
+            and w.winfo_rooty() <= y <= w.winfo_rooty() + w.winfo_height()
+            for w in (self.card, self.badge)
         )
+        if inside:
+            self.card_entered |= self.card.winfo_rooty() <= y <= (
+                self.card.winfo_rooty() + self.card.winfo_height()
+            )
+            self.card_left_at = None
+            return
+        self.card_left_at = self.card_left_at or now
+        # More time on the way from the badge up to the card.
+        if now - self.card_left_at > (0.6 if self.card_entered else 3.0):
+            self.close_card()
+
+    def hover_card(self, event):
+        self.card_label.config(cursor="hand2" if ui.hit(self.hits, event.x, event.y) else "")
+
+    def click_card(self, event):
+        found = ui.hit(self.hits, event.x, event.y)
+        if not found:
+            return
+        action, index = found
+        if action == "close":
+            self.close_card()
+        elif action == "all":
+            self.accept_all()
+        elif action == "undo":
+            self.undo_last()
+        elif action == "exclude":
+            self.exclude(win.process_name(self.box.pid))
+        elif index < len(self.spans):
+            match = self.spans[index][0]
+            word = self.state.text[match.offset : match.offset + match.length]
+            if action == "accept":
+                self.accept([match])
+            elif action == "word":
+                self.add_word(word)
+            else:
+                self.dismissed.add((word, match.message))
+                self.close_card()
 
     # --- changes ----------------------------------------------------------
 
@@ -236,7 +314,7 @@ class Overlay:
     def accept(self, matches):
         if not self.box:
             return
-        self.card.withdraw()
+        self.close_card()
         steps = []
         for match in core.apply_order(matches):
             old = self.state.text[match.offset : match.offset + match.length]
@@ -249,7 +327,7 @@ class Overlay:
         self.accept([match for match, _span in self.spans])
 
     def undo_last(self):
-        self.card.withdraw()
+        self.close_card()
         if not self.box or not self.undo or self.box.text(core.MAX_CHARS) != self.undo[0]:
             return
         for offset, old, new in reversed(self.undo[1]):
@@ -292,15 +370,20 @@ class Overlay:
     def save(self):
         SETTINGS.parent.mkdir(parents=True, exist_ok=True)
         SETTINGS.write_text(json.dumps(self.settings, ensure_ascii=False, indent=1), "utf-8")
-        self.state.checked = None
-        self.card.withdraw()
+        self.state.recheck()
+        self.close_card()
 
 
 def main():
     win.make_dpi_aware()
     overlay = Overlay()
     win.listen_hotkey(overlay.hotkey)
-    languagetool.warm_up("de-DE")
+    # A first check loads the German rules, which takes several seconds.
+    threading.Thread(
+        target=languagetool.check_text,
+        args=("Das ist ein Tset.", "de-DE"),
+        daemon=True,
+    ).start()
     print("Lexicon overlay is running. Close this window to stop it.")
     overlay.tick()
     try:
