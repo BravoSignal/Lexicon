@@ -895,7 +895,7 @@ async function onProofread() {
   try {
     const matches = await checkGrammar(
       text,
-      settings.proofreadLanguage || "en-US",
+      settings.proofreadLanguage || "de-DE",
       settings.userDictionary || [],
     );
     const response = await sendToContent({

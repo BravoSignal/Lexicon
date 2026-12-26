@@ -218,7 +218,7 @@ export const LINE_SPACINGS = [
 const INTERFACE_ZOOM_PAGE_STEP = UI_ZOOM_STEP * 5;
 
 export const SETTINGS_DEFAULTS = {
-  language: "en-US",
+  language: "de-DE",
   fontSize: 16,
   focusMode: false,
   lineSpacing: 1.6,

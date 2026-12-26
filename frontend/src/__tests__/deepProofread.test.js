@@ -840,6 +840,31 @@ describe("executeDeepScan request IDs", () => {
   });
 });
 
+describe("German drafts", () => {
+  it("uses the German prompt", () => {
+    expect(getDeepProofreadPrompt("2b", "de-AT")).toContain("Korrigiere nur Fehler");
+  });
+
+  it.each([
+    ["Wir haben 15 Stuck", "Wir haben 50 Stück"],
+    ["Siehe www.beispiel.de/a dafur", "Siehe www.beispiel.de/b dafür"],
+    ["an info@beispiel.de schiken", "an info@example.de schicken"],
+  ])("rejects an edit that changes '%s'", (source, replacement) => {
+    const result = validateDeepEdits(source, [{ source, replacement }], { language: "de-DE" });
+    expect(result.edits).toEqual([]);
+    expect(result.rejected.protectedToken).toBe(1);
+  });
+
+  it.each([
+    ["Wir haben 15 Stuck.", "Wir haben 15 Stück."],
+    ["Am 3.5 gehts los", "Am 3.5 geht's los"],
+    ["Siehe www.beispiel.de. Dafur", "Siehe www.beispiel.de. Dafür"],
+  ])("keeps a fix for '%s'", (source, replacement) => {
+    const result = validateDeepEdits(source, [{ source, replacement }], { language: "de-DE" });
+    expect(result.edits).toHaveLength(1);
+  });
+});
+
 describe("mergeHybridDeepMatches", () => {
   it.each([
     ["documnet errors", "documnet", "documnet"],

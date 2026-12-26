@@ -29,7 +29,7 @@ DEFAULT_PREFS = {
     "lmstudio_api_key": "",
     "device": "gpu",
     "limit_vram_offload": True,
-    "proofreading_language": "en-US",
+    "proofreading_language": "de-DE",
 }
 
 _VALID_BACKENDS = ("auto", "ollama", "lmstudio", "bundled")

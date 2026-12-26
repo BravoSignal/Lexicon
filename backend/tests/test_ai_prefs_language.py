@@ -19,9 +19,9 @@ def _prefs_path(tmp_path, monkeypatch):
     return path
 
 
-def test_proofreading_language_defaults_to_us(tmp_path, monkeypatch):
+def test_proofreading_language_defaults_to_german(tmp_path, monkeypatch):
     _prefs_path(tmp_path, monkeypatch)
-    assert ai_prefs.load_prefs()["proofreading_language"] == "en-US"
+    assert ai_prefs.load_prefs()["proofreading_language"] == "de-DE"
 
 
 def test_proofreading_language_roundtrip(tmp_path, monkeypatch):
@@ -34,7 +34,7 @@ def test_proofreading_language_roundtrip(tmp_path, monkeypatch):
 def test_proofreading_language_rejects_garbage(tmp_path, monkeypatch):
     _prefs_path(tmp_path, monkeypatch)
     prefs = ai_prefs.save_prefs("auto", "2b", proofreading_language="not a language!!")
-    assert prefs["proofreading_language"] == "en-US"
+    assert prefs["proofreading_language"] == "de-DE"
 
 
 def test_proofreading_language_kept_when_omitted(tmp_path, monkeypatch):
@@ -56,7 +56,7 @@ def test_proofreading_language_endpoint_coerces_garbage(tmp_path, monkeypatch):
     resp = proofreading_language_set(
         ProofreadingLanguageRequest(language="not a tag!!")
     )
-    assert resp["proofreading_language"] == "en-US"
+    assert resp["proofreading_language"] == "de-DE"
 
 
 def _raise_if_probed(name):

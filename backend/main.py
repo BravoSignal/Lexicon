@@ -963,7 +963,7 @@ def ai_gpu_packages_activate(request: GpuPackageActionRequest):
         current.get("lmstudio_api_key"),
         device="gpu",
         limit_vram_offload=current.get("limit_vram_offload", True),
-        proofreading_language=current.get("proofreading_language", "en-US"),
+        proofreading_language=current.get("proofreading_language", "de-DE"),
     )
     reload_bundled_engine()
     invalidate_hardware_cache()

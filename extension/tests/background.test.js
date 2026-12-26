@@ -204,7 +204,7 @@ test("passes the saved dictionary to grammar checks", async () => {
     assert.deepEqual(response, { ok: true, matches: [] });
     assert.deepEqual(requests[0], {
       text: "Lexicon is ready.",
-      language: "en-US",
+      language: "de-DE",
       ignore: ["Lexicon"],
     });
   } finally {

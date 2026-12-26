@@ -290,7 +290,7 @@ describe("User dictionary filtering", () => {
 describe("Settings smart defaults & reset", () => {
   it("SETTINGS_DEFAULTS has the correct baseline values", () => {
     expect(SETTINGS_DEFAULTS).toEqual({
-      language: "en-US",
+      language: "de-DE",
       fontSize: 16,
       focusMode: false,
       lineSpacing: 1.6,
@@ -305,7 +305,7 @@ describe("Settings smart defaults & reset", () => {
 
   it("returns true when all settings match defaults", () => {
     const isDefault =
-      SETTINGS_DEFAULTS.language === "en-US" &&
+      SETTINGS_DEFAULTS.language === "de-DE" &&
       SETTINGS_DEFAULTS.fontSize === 16 &&
       SETTINGS_DEFAULTS.focusMode === false &&
       SETTINGS_DEFAULTS.lineSpacing === 1.6 &&
@@ -324,7 +324,7 @@ describe("Settings smart defaults & reset", () => {
 
   it("returns false when fontSize deviates from default", () => {
     const isDefault =
-      "en-US" === SETTINGS_DEFAULTS.language &&
+      "de-DE" === SETTINGS_DEFAULTS.language &&
       18 === SETTINGS_DEFAULTS.fontSize &&
       false === SETTINGS_DEFAULTS.focusMode &&
       1.6 === SETTINGS_DEFAULTS.lineSpacing;
@@ -333,7 +333,7 @@ describe("Settings smart defaults & reset", () => {
 
   it("returns false when focusMode deviates from default", () => {
     const isDefault =
-      "en-US" === SETTINGS_DEFAULTS.language &&
+      "de-DE" === SETTINGS_DEFAULTS.language &&
       16 === SETTINGS_DEFAULTS.fontSize &&
       true === SETTINGS_DEFAULTS.focusMode &&
       1.6 === SETTINGS_DEFAULTS.lineSpacing;
@@ -342,7 +342,7 @@ describe("Settings smart defaults & reset", () => {
 
   it("returns false when lineSpacing deviates from default", () => {
     const isDefault =
-      "en-US" === SETTINGS_DEFAULTS.language &&
+      "de-DE" === SETTINGS_DEFAULTS.language &&
       16 === SETTINGS_DEFAULTS.fontSize &&
       false === SETTINGS_DEFAULTS.focusMode &&
       1.8 === SETTINGS_DEFAULTS.lineSpacing;
