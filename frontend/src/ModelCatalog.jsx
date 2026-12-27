@@ -25,7 +25,7 @@ export default function ModelCatalog() {
     () =>
       Promise.resolve()
         .then(() => getModelCatalog())
-        .then(setCatalog)
+        .then((data) => setCatalog(Array.isArray(data?.models) ? data : null))
         .catch(() => setError("Die Modellliste ist nicht erreichbar.")),
     []
   );

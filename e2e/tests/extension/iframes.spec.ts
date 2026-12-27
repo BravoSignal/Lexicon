@@ -214,7 +214,7 @@ test.describe("Extension iframe coverage", () => {
         await expect(disableSite).toBeEnabled();
         await disableSite.check();
         await expect(popup.locator("#settings-status")).toContainText(
-          "Lexicon is disabled on this site.",
+          "Lexicon ist auf dieser Seite ausgeschaltet.",
         );
 
         await page.bringToFront();
