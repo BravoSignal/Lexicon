@@ -473,7 +473,7 @@ export function resetExtensionLanguageCache() {
 function rememberLanguage(status) {
   const tag = status?.preference?.proofreading_language;
   const value =
-    typeof tag === "string" && tag.trim() ? tag.trim() : "en-US";
+    typeof tag === "string" && tag.trim() ? tag.trim() : "de-DE";
   cachedLanguage = { value, at: Date.now() };
   return value;
 }
@@ -488,11 +488,11 @@ async function extensionLanguage() {
   try {
     await discoverBackend();
     if (!getBackendBaseUrl()) {
-      return cachedLanguage?.value || "en-US";
+      return cachedLanguage?.value || "de-DE";
     }
     return rememberLanguage(await getAiStatusFast());
   } catch {
-    return cachedLanguage?.value || "en-US";
+    return cachedLanguage?.value || "de-DE";
   }
 }
 

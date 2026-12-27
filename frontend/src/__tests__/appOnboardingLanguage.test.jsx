@@ -104,7 +104,7 @@ describe("App onboarding language synchronization (#23)", () => {
     });
 
     const langDropdown = Array.from(dialog.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("English (United States)")
+      b.textContent?.includes("German (Germany)")
     );
     expect(langDropdown).toBeTruthy();
     await act(async () => {

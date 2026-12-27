@@ -33,6 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import auth
 import gpu_manager
+import overlay_service
 from ai_prefs import load_prefs, normalize_lmstudio_url, public_prefs, save_prefs
 from dictionary import (
     add_word as add_dictionary_word,
@@ -64,7 +65,9 @@ from inference import (
 from languagetool import check_text, close_tool
 from model_manager import (
     active_model_download,
+    add_custom_model,
     cancel_download,
+    catalog_state,
     cleanup_legacy_model,
     delete_model,
     download_model,
@@ -92,9 +95,11 @@ async def lifespan(app: FastAPI):
     app.state.ai_settings_requested_at = 0.0
     app.state.ai_settings_last_triggered_at = 0.0
     app.state.desktop_ui_last_poll_at = 0.0
+    overlay_service.start_if_enabled(app.state.auth_token)
     try:
         yield
     finally:
+        overlay_service.stop()
         close_tool()
         auth.cleanup_auth_token_file()
 
@@ -773,6 +778,24 @@ def dictionary_remove(request: DictionaryWordRequest):
         )
 
 
+class OverlayRequest(BaseModel):
+    enabled: bool
+
+
+@app.get("/overlay")
+def overlay_get():
+    """State of the correction in other Windows programs."""
+    return overlay_service.state()
+
+
+@app.post("/overlay")
+def overlay_set(request: OverlayRequest):
+    try:
+        return overlay_service.set_enabled(request.enabled, app.state.auth_token)
+    except OSError:
+        return JSONResponse(status_code=500, content={"error": "overlay_failed"})
+
+
 @app.post("/shutdown")
 def shutdown():
     """Gracefully stop the sidecar and its LanguageTool JVM."""
@@ -930,6 +953,29 @@ def ai_status():
     }
 
 
+class CustomModelRequest(BaseModel):
+    path: ShortText
+    name: ShortText = ""
+
+
+@app.get("/model/catalog")
+def model_catalog():
+    """Models for the model page, with a pick that fits this computer."""
+    diag = get_hardware_diagnostics()
+    # Graphics memory counts only when the engine can use the card.
+    vram_gb = diag["gpu"]["vram_gb"] if diag["device"] == "gpu" else 0.0
+    return catalog_state(float(vram_gb or 0.0), float(diag["memory"]["ram_gb"] or 0.0))
+
+
+@app.post("/model/custom")
+def model_custom_add(request: CustomModelRequest):
+    """Register a GGUF file that is already on this computer."""
+    try:
+        return {"model_key": add_custom_model(request.path, request.name)}
+    except (OSError, ValueError):
+        return JSONResponse(status_code=400, content={"error": "not_a_gguf_file"})
+
+
 @app.get("/ai/hardware")
 def ai_hardware_get():
     """Detailed hardware diagnostics for CPU, Memory, GPU, and recommendations."""
@@ -1025,7 +1071,7 @@ def ai_gpu_packages_activate(request: GpuPackageActionRequest):
         current.get("lmstudio_api_key"),
         device="gpu",
         limit_vram_offload=current.get("limit_vram_offload", True),
-        proofreading_language=current.get("proofreading_language", "en-US"),
+        proofreading_language=current.get("proofreading_language", "de-DE"),
     )
     reload_bundled_engine()
     invalidate_hardware_cache()

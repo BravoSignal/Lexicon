@@ -40,6 +40,8 @@ import {
 } from "./historyLimits.js";
 import Toggle from "./Toggle.jsx";
 import LanguageDropdown from "./LanguageDropdown.jsx";
+import ModelCatalog from "./ModelCatalog.jsx";
+import OverlaySetting from "./OverlaySetting.jsx";
 import ModelManager from "./ModelManager.jsx";
 import HardwareTab from "./HardwareTab.jsx";
 import CustomToolsSettings, {
@@ -219,7 +221,7 @@ export const LINE_SPACINGS = [
 const INTERFACE_ZOOM_PAGE_STEP = UI_ZOOM_STEP * 5;
 
 export const SETTINGS_DEFAULTS = {
-  language: "en-US",
+  language: "de-DE",
   fontSize: 16,
   focusMode: false,
   lineSpacing: 1.6,
@@ -2525,6 +2527,9 @@ export default function Settings({
                   <h2 className="font-serif text-xl font-bold text-ink">
                     Lex's Engine
                   </h2>
+                  <div className="mt-5">
+                    <OverlaySetting />
+                  </div>
                   <p className="mt-5 font-mono text-[10px] uppercase tracking-widest text-muted">
                     Lex's Model
                   </p>
@@ -2535,6 +2540,7 @@ export default function Settings({
                     selection is saved and used until changed.
                   </p>
                   <div className="mt-3">
+                    <ModelCatalog />
                     <ModelManager
                       mode="settings"
                       initialStatus={initialAiStatus}

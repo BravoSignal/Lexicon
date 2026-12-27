@@ -12,7 +12,7 @@ import tempfile
 import threading
 from urllib.parse import urlsplit
 
-from model_manager import models_dir
+from model_manager import MODELS, models_dir
 
 PREFS_PATH = os.path.join(models_dir(), "ai_prefs.json")
 
@@ -29,12 +29,17 @@ DEFAULT_PREFS = {
     "lmstudio_api_key": "",
     "device": "gpu",
     "limit_vram_offload": True,
-    "proofreading_language": "en-US",
+    "proofreading_language": "de-DE",
 }
 
 _VALID_BACKENDS = ("auto", "ollama", "lmstudio", "bundled")
 _VALID_KEYS = ("2b", "0.8b", "quality")
 _VALID_DEVICES = ("cpu", "gpu")
+
+
+def _is_valid_key(key) -> bool:
+    """The fixed tiers, plus catalog and own models."""
+    return key in _VALID_KEYS or (isinstance(key, str) and key in MODELS)
 _LANGUAGE_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 _HOST_RE = re.compile(r"^[a-z0-9._-]+$")
 _DEFAULT_LMSTUDIO_URL = "http://localhost:1234"
@@ -160,7 +165,7 @@ def load_prefs() -> dict:
             lmstudio_api_key = DEFAULT_PREFS["lmstudio_api_key"]
         if backend not in _VALID_BACKENDS:
             backend = DEFAULT_PREFS["backend"]
-        if model_key not in _VALID_KEYS:
+        if not _is_valid_key(model_key):
             model_key = DEFAULT_PREFS["model_key"]
         if device not in _VALID_DEVICES:
             device = DEFAULT_PREFS["device"]
@@ -196,7 +201,7 @@ def save_prefs(
     with _PREFS_LOCK:
         if backend not in _VALID_BACKENDS:
             backend = DEFAULT_PREFS["backend"]
-        if model_key not in _VALID_KEYS:
+        if not _is_valid_key(model_key):
             model_key = DEFAULT_PREFS["model_key"]
         if lmstudio_url is not None:
             normalized_url = normalize_lmstudio_url(lmstudio_url)

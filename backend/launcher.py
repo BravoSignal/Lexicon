@@ -79,6 +79,13 @@ if getattr(os.sys, "frozen", False):
 
 
 def main():
+    # The same executable runs the overlay as a child process of the app.
+    if "--overlay" in os.sys.argv:
+        from lexicon_overlay.app import main as overlay_main
+
+        overlay_main()
+        return
+
     import uvicorn
 
     from main import app

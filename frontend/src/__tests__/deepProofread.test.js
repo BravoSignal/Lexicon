@@ -840,7 +840,55 @@ describe("executeDeepScan request IDs", () => {
   });
 });
 
+describe("German drafts", () => {
+  it("uses the German prompt", () => {
+    expect(getDeepProofreadPrompt("2b", "de-AT")).toContain("Korrigiere nur Fehler");
+  });
+
+  it.each([
+    ["Wir haben 15 Stuck", "Wir haben 50 Stück"],
+    ["Siehe www.beispiel.de/a dafur", "Siehe www.beispiel.de/b dafür"],
+    ["an info@beispiel.de schiken", "an info@example.de schicken"],
+  ])("rejects an edit that changes '%s'", (source, replacement) => {
+    const result = validateDeepEdits(source, [{ source, replacement }], { language: "de-DE" });
+    expect(result.edits).toEqual([]);
+    expect(result.rejected.protectedToken).toBe(1);
+  });
+
+  it.each([
+    ["Wir haben 15 Stuck.", "Wir haben 15 Stück."],
+    ["Am 3.5 gehts los", "Am 3.5 geht's los"],
+    ["Siehe www.beispiel.de. Dafur", "Siehe www.beispiel.de. Dafür"],
+  ])("keeps a fix for '%s'", (source, replacement) => {
+    const result = validateDeepEdits(source, [{ source, replacement }], { language: "de-DE" });
+    expect(result.edits).toHaveLength(1);
+  });
+});
+
 describe("mergeHybridDeepMatches", () => {
+  it.each([
+    ["documnet errors", "documnet", "documnet"],
+    ["Dokumnet gesehen", "Dokumnet", "Dokumnet"],
+  ])("drops an AI edit that turns '%s' into '%s'", (original, replacement, typo) => {
+    const baselineMatches = [{ offset: 4, length: typo.length, replacements: ["fixed"] }];
+    const deepMatches = [
+      { offset: 4, length: original.length, original, replacements: [replacement] },
+    ];
+    const merged = mergeHybridDeepMatches({ baselineMatches, deepMatches });
+    expect(merged).toHaveLength(1);
+    expect(merged[0].engine).toBe("proofread");
+  });
+
+  it("keeps an AI edit that removes a flagged duplicate word", () => {
+    const baselineMatches = [{ offset: 0, length: 7, replacements: ["the"] }];
+    const deepMatches = [
+      { offset: 0, length: 11, original: "the the cat", replacements: ["the cat"] },
+    ];
+    const merged = mergeHybridDeepMatches({ baselineMatches, deepMatches });
+    expect(merged).toHaveLength(1);
+    expect(merged[0].engine).toBe("ai");
+  });
+
   it("preserves baseline matches and adds unique AI suggestions", () => {
     const baselineMatches = [
       { offset: 0, length: 5, message: "Grammar issue", replacements: ["There"] },

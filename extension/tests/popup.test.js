@@ -48,9 +48,9 @@ test("unconfigured AI notice exposes actionable controls and in-flight guards", 
   assert.ok(html.includes('id="ai-setup-open"'));
   assert.ok(html.includes('id="ai-setup-recheck"'));
   assert.ok(html.includes('id="ai-setup-feedback"'));
-  assert.ok(html.includes("AI tools are not configured. Proofreading still works."));
-  assert.ok(html.includes("Open Lexicon Settings"));
-  assert.ok(html.includes("Check again"));
+  assert.ok(html.includes("Die KI ist nicht eingerichtet. Die Prüfung funktioniert trotzdem."));
+  assert.ok(html.includes("Lexicon-Einstellungen öffnen"));
+  assert.ok(html.includes("Erneut prüfen"));
   assert.ok(source.includes("lexicon:open-ai-settings"));
   assert.ok(source.includes("aiSetupOpenBtn.disabled = true"));
   assert.ok(source.includes("aiSetupRecheckBtn.disabled = true"));

@@ -459,6 +459,51 @@ export async function downloadModel(modelKey = "2b") {
   return started;
 }
 
+// Correction in other Windows programs.
+export async function getOverlay() {
+  const response = await request("/overlay");
+  if (!response.ok) {
+    throw new Error(`Overlay state failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function setOverlayEnabled(enabled) {
+  const response = await request("/overlay", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!response.ok) {
+    throw new Error(`Overlay change failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+// Models for the model page and the pick for this computer.
+export async function getModelCatalog() {
+  const response = await request("/model/catalog");
+  if (!response.ok) {
+    throw new Error(`Model catalog failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+// Register a GGUF file that is already on this computer.
+export async function addCustomModel(path, name = "") {
+  const response = await request("/model/custom", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path, name }),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || `Adding the model failed: ${response.status}`);
+  }
+  invalidateAiStatus();
+  return response.json();
+}
+
 // Poll download progress for a specific model key.
 export async function getModelStatus(modelKey = "2b") {
   const response = await request(`/model/status?key=${modelKey}`);

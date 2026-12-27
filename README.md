@@ -131,6 +131,13 @@ in LM Studio under Settings → Lex's Engine → Advanced; text and prompts sent
 there are handled by that server. LM Studio must also have a model loaded
 before Lexicon can use the server.
 
+## Correction in other Windows programs
+
+On Windows the app also proofreads German text in other programs: red lines while you type and a round
+button in the corner of the text field. **Ctrl+Alt+K** corrects the selected text. Switch it off under
+Settings → Lex's Engine. Password fields and password managers are never read, and text only goes to the
+checker that runs on your computer.
+
 ## Updates
 
 Lexicon checks for new releases when it starts and provides **Check for

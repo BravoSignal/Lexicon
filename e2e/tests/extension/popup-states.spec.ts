@@ -212,7 +212,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
     const statusText = popup.locator("#status");
 
     await expect(lexStatus).toHaveAttribute("data-lex-status", "idle");
-    await expect(statusText).toContainText("Lex is ready.");
+    await expect(statusText).toContainText("Lex ist bereit.");
     await expect(popup.locator("#proofread-language")).toContainText("en-US");
 
     // Paused toggle -> disabled status
@@ -220,7 +220,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
     await pauseBox.check();
     await expect(lexStatus).toHaveAttribute("data-lex-status", "disabled");
     await expect(popup.locator("#settings-status")).toContainText(
-      "Proofreading is paused.",
+      "Die Prüfung pausiert.",
     );
     await pauseBox.uncheck();
     await expect(lexStatus).toHaveAttribute("data-lex-status", "idle");
@@ -247,7 +247,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
     await disableSite.check();
     await expect(lexStatus).toHaveAttribute("data-lex-status", "disabled");
     await expect(popup.locator("#settings-status")).toContainText(
-      "Lexicon is disabled on this site.",
+      "Lexicon ist auf dieser Seite ausgeschaltet.",
     );
 
     await fieldPage.reload();
@@ -312,7 +312,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
     );
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(
-      "AI tools are not configured. Proofreading still works.",
+      "Die KI ist nicht eingerichtet. Die Prüfung funktioniert trotzdem.",
     );
     await expect(openBtn).toBeEnabled();
     await expect(recheckBtn).toBeEnabled();
@@ -330,7 +330,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
 
     // Tab-opened extension pages have sender.tab set and must be rejected.
     await openBtn.click();
-    await expect(feedback).toContainText("Could not open Lexicon automatically.");
+    await expect(feedback).toContainText("Lexicon ließ sich nicht öffnen.");
     await expect(feedback).toHaveClass(/error/);
     expect(
       extensionBackend.requests.filter(
@@ -386,7 +386,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
       });
       await clickAndWaitFeedback(
         "#ai-setup-open",
-        "Open Lexicon, go to Settings → Lex's Engine to set up a model, then click Check again.",
+        "Richte in Lexicon unter Einstellungen → Lex's Engine ein Modell ein und klicke dann auf „Erneut prüfen“.",
       );
 
       // Desktop shell active -> opening hint
@@ -396,7 +396,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
       });
       await clickAndWaitFeedback(
         "#ai-setup-open",
-        "Opening Settings → Lex's Engine in Lexicon.",
+        "Einstellungen → Lex's Engine wird in Lexicon geöffnet.",
       );
 
       // Older daemon returning 404 -> inline fallback steps
@@ -406,7 +406,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
       });
       await clickAndWaitFeedback(
         "#ai-setup-open",
-        "Open Lexicon, go to Settings → Lex's Engine to set up a model, then click Check again.",
+        "Richte in Lexicon unter Einstellungen → Lex's Engine ein Modell ein und klicke dann auf „Erneut prüfen“.",
       );
 
       // Cooldown 429 -> calm status message
@@ -416,7 +416,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
       });
       await clickAndWaitFeedback(
         "#ai-setup-open",
-        "Already opening Lexicon. Check the app window or taskbar.",
+        "Lexicon wird schon geöffnet. Schau in die Taskleiste.",
       );
 
       expect(
@@ -428,7 +428,7 @@ test.describe("Extension Popup Status & Site Controls", () => {
       // Check again while still unconfigured
       await clickAndWaitFeedback(
         "#ai-setup-recheck",
-        "Still not configured. Finish setup in Lexicon, then check again.",
+        "Noch nicht eingerichtet. Schließe die Einrichtung in Lexicon ab und prüfe erneut.",
       );
       expect((await readFeedback()).noticeHidden).toBe(false);
 

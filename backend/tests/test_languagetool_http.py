@@ -426,7 +426,8 @@ def test_java_command_uses_the_language_tool_http_server(tmp_path):
     assert "-Xmx384M" not in command
     assert "-XX:+ExitOnOutOfMemoryError" in command
     assert "org.languagetool.server.HTTPServer" in command
-    assert command[-2:] == ["--port", "18004"]
+    assert command[-4:-1] == ["--port", "18004", "--config"]
+    assert command[-1].endswith("server.properties")
 
 
 def _setup_fake_local_server(monkeypatch, tmp_path, port=18003):

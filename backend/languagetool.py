@@ -221,11 +221,20 @@ def _build_server_command(java_executable: str, engine_dir: Path, port: int) -> 
     return [
         java_executable,
         *JVM_MEMORY_FLAGS,
+        # Java cannot open its internal socket under some Windows temp folders.
+        *(
+            [f"-Djdk.net.unixdomain.tmpdir={os.environ['ProgramData']}"]
+            if os.name == "nt" and os.environ.get("ProgramData")
+            else []
+        ),
         "-cp",
         str(engine_dir / LANGUAGETOOL_SERVER_JAR),
         LANGUAGETOOL_SERVER_CLASS,
         "--port",
         str(port),
+        # Without pipeline caching, every check takes about two seconds.
+        "--config",
+        str(Path(__file__).with_name("server.properties")),
     ]
 
 
@@ -716,6 +725,7 @@ def _normalize(result):
                 "rule": {
                     "id": rule.get("id", ""),
                     "description": rule.get("description", ""),
+                    **({"issueType": rule["issueType"]} if rule.get("issueType") else {}),
                 },
             }
         )

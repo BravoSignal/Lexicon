@@ -408,6 +408,34 @@ async function flushDeep() {
   }
 }
 
+test("accept all fixes errors but not style hints, and undo restores the text", async () => {
+  const harness = createHarness({ value: "teh cat adn teh very dog" });
+  await new Promise((resolve) => setImmediate(resolve));
+  const match = (offset, length, replacement, issueType) => ({
+    offset,
+    length,
+    message: "x",
+    replacements: [replacement],
+    rule: { id: "R", issueType },
+  });
+  await harness.messageHandler({
+    type: "lexicon:highlight",
+    matches: [
+      match(0, 3, "the", "misspelling"),
+      match(8, 3, "and", "misspelling"),
+      match(12, 3, "the", "misspelling"),
+      match(16, 4, "really", "style"),
+    ],
+  });
+  assert.equal(harness.renderedOptions.canApplyAll, true);
+  harness.renderedOptions.onApplyAll();
+  assert.equal(harness.field.value, "the cat and the very dog");
+  assert.equal(harness.renderedOptions.canUndo, true);
+  harness.renderedOptions.onUndo();
+  assert.equal(harness.field.value, "teh cat adn teh very dog");
+  assert.equal(harness.renderedOptions.canUndo, false);
+});
+
 test("empty result after an apply invites a deeper check", async () => {
   const harness = createHarness();
   await new Promise((resolve) => setImmediate(resolve));
@@ -431,39 +459,35 @@ test("empty result after an apply invites a deeper check", async () => {
   assert.equal(harness.renderedOptions.deepOffer, "invite");
 });
 
-test("auto-runs deep after an apply when the toggle is on", async () => {
-  const deep = {
-    offset: 0,
-    length: 3,
-    message: "Deep proofread suggestion.",
-    replacements: ["THE"],
-    deep: true,
-  };
+test("checks changed sentences with AI automatically, each only once", async () => {
   const harness = createHarness({
+    value: "Das ist gut. Ich glaube das er kommt.",
     settings: { deepAutoRun: true },
-    deepMatches: [deep],
+    deepMatches: [
+      { original: "glaube das er", replacements: ["glaube, dass er"] },
+    ],
   });
   await new Promise((resolve) => setImmediate(resolve));
 
-  await harness.messageHandler({ type: "lexicon:highlight", matches: [typoMatch()] });
-  harness.renderedOptions.onApply(0);
   await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
   await flushDeep();
-
-  assert.ok(harness.deepRequest);
-  assert.equal(harness.deepRequest.type, "lexicon:deep-proofread");
-  assert.equal(harness.deepRequest.text, "the teh");
+  assert.equal(harness.deepRequest.text, "Das ist gut.\nIch glaube das er kommt.");
   assert.equal(harness.renderedMatches.length, 1);
-  assert.equal(harness.renderedMatches[0].deep, true);
+  assert.equal(harness.renderedMatches[0].offset, 17);
 
-  // A later empty check does not fire a second deep run.
   await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
   await flushDeep();
   assert.equal(harness.deepRequestCount, 1);
+
+  harness.field.value = "Das ist gut. Ich glaube das er kommt. Er ist da.";
+  harness.field.listeners.get("input")();
+  await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
+  await flushDeep();
+  assert.equal(harness.deepRequest.text, "Er ist da.");
 });
 
-test("dismiss-only emptying invites but never auto-runs", async () => {
-  const harness = createHarness({ settings: { deepAutoRun: true } });
+test("dismiss-only emptying invites a full check", async () => {
+  const harness = createHarness({ settings: { deepAutoRun: false } });
   await new Promise((resolve) => setImmediate(resolve));
 
   await harness.messageHandler({ type: "lexicon:highlight", matches: [typoMatch()] });
@@ -477,8 +501,8 @@ test("dismiss-only emptying invites but never auto-runs", async () => {
   assert.equal(harness.deepRequest, null);
 });
 
-test("quiet field with no activity still offers a deeper check", async () => {
-  const harness = createHarness({ settings: { deepAutoRun: true } });
+test("quiet field still offers a deeper check", async () => {
+  const harness = createHarness({ settings: { deepAutoRun: false } });
   await new Promise((resolve) => setImmediate(resolve));
 
   await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
@@ -497,7 +521,7 @@ test("deep suggestion activity never auto-runs", async () => {
     deep: true,
   };
   const harness = createHarness({
-    settings: { deepAutoRun: true },
+    settings: { deepAutoRun: false },
     deepMatches: [],
   });
   await new Promise((resolve) => setImmediate(resolve));
@@ -513,7 +537,7 @@ test("deep suggestion activity never auto-runs", async () => {
 
 test("a deep run that finds nothing leaves a visible note", async () => {
   const harness = createHarness({
-    settings: { deepAutoRun: true },
+    settings: { deepAutoRun: false },
     deepMatches: [],
   });
   await new Promise((resolve) => setImmediate(resolve));
@@ -521,6 +545,7 @@ test("a deep run that finds nothing leaves a visible note", async () => {
   await harness.messageHandler({ type: "lexicon:highlight", matches: [typoMatch()] });
   harness.renderedOptions.onApply(0);
   await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
+  harness.renderedOptions.onDeepProofread();
   await flushDeep();
 
   assert.equal(harness.deepRequestCount, 1);
@@ -530,7 +555,7 @@ test("a deep run that finds nothing leaves a visible note", async () => {
 
 test("a stopped backend names itself with a working retry", async () => {
   const harness = createHarness({
-    settings: { deepAutoRun: true },
+    settings: { deepAutoRun: false },
     deepResult: { ok: false, error: "backend_unreachable" },
   });
   await new Promise((resolve) => setImmediate(resolve));
@@ -538,10 +563,11 @@ test("a stopped backend names itself with a working retry", async () => {
   await harness.messageHandler({ type: "lexicon:highlight", matches: [typoMatch()] });
   harness.renderedOptions.onApply(0);
   await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
+  harness.renderedOptions.onDeepProofread();
   await flushDeep();
 
   assert.equal(harness.deepRequestCount, 1);
-  assert.ok(String(harness.renderedOptions.deepError).includes("stopped responding"));
+  assert.ok(String(harness.renderedOptions.deepError).includes("antwortet nicht mehr"));
   assert.equal(typeof harness.renderedOptions.onDeepProofread, "function");
 
   harness.renderedOptions.onDeepProofread();
@@ -551,7 +577,7 @@ test("a stopped backend names itself with a working retry", async () => {
 
 test("a missing model points at engine setup", async () => {
   const harness = createHarness({
-    settings: { deepAutoRun: true },
+    settings: { deepAutoRun: false },
     deepResult: { ok: false, error: "ai-not-configured" },
   });
   await new Promise((resolve) => setImmediate(resolve));
@@ -559,9 +585,10 @@ test("a missing model points at engine setup", async () => {
   await harness.messageHandler({ type: "lexicon:highlight", matches: [typoMatch()] });
   harness.renderedOptions.onApply(0);
   await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
+  harness.renderedOptions.onDeepProofread();
   await flushDeep();
 
-  assert.ok(String(harness.renderedOptions.deepError).includes("No AI model is ready"));
+  assert.ok(String(harness.renderedOptions.deepError).includes("Kein KI-Modell bereit"));
 });
 
 test("grammar matches carry their original text for diff rows", async () => {
@@ -644,7 +671,7 @@ test("a deep proofread over the text limit names the cause and sends nothing", a
   await harness.renderedOptions.onDeepProofread();
 
   assert.equal(harness.deepRequest, null);
-  assert.match(harness.renderedOptions.deepError, /too long/);
+  assert.match(harness.renderedOptions.deepError, /zu lang/);
   assert.ok(!harness.renderedOptions.deepError.includes(SECRET_TEXT));
 });
 
@@ -808,6 +835,23 @@ test("removed fields free their places for later fields", async () => {
   assert.equal(page.observed.size, 40);
   assert.ok(page.observed.has(page.fields[59]));
   assert.ok(page.checkedTexts().includes("Field 59."));
+});
+
+test("the word being typed stays unmarked until the pause is over", async () => {
+  const harness = createHarness({ value: "Das ist" });
+  await new Promise((resolve) => setImmediate(resolve));
+  await harness.messageHandler({ type: "lexicon:highlight", matches: [] });
+
+  harness.field.value = "Das ist gu";
+  harness.field.listeners.get("input")();
+  const match = { offset: 8, length: 2, message: "x", replacements: ["gut"] };
+  await harness.messageHandler({ type: "lexicon:highlight", matches: [match] });
+  assert.equal(harness.renderedMatches.length, 0);
+
+  harness.field.value = "Das ist gu ";
+  harness.field.listeners.get("input")();
+  await harness.messageHandler({ type: "lexicon:highlight", matches: [match] });
+  assert.equal(harness.renderedMatches.length, 1);
 });
 
 function createInputHarness(options = {}) {
@@ -1377,5 +1421,3 @@ test("MutationObserver attaches to nested open shadow roots discovered on load a
   assert.ok(h.observedRoots.some((entry) => entry.target === addedShadow));
   assert.ok(h.observedRoots.some((entry) => entry.target === nestedShadow));
 });
-
-

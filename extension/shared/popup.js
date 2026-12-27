@@ -220,7 +220,7 @@ async function selectField(fieldId) {
   if (!fieldId || settings.siteDisabled) {
     clearFieldTarget(
       settings.siteDisabled
-        ? "Lexicon is disabled on this site."
+        ? "Lexicon ist auf dieser Seite ausgeschaltet."
         : "Choose a visible text field above to use Tone.",
     );
     return false;
@@ -233,7 +233,7 @@ async function selectField(fieldId) {
     if (!response?.ok) {
       clearFieldTarget(
         response?.error === "site-disabled"
-          ? "Lexicon is disabled on this site."
+          ? "Lexicon ist auf dieser Seite ausgeschaltet."
           : "Choose a visible text field above to use Tone.",
       );
       return false;
@@ -357,13 +357,13 @@ function renderSettings() {
     !settings.paused &&
     settings.aiConfigured === false;
   if (settings.siteDisabled) {
-    settingsStatusEl.textContent = "Lexicon is disabled on this site.";
+    settingsStatusEl.textContent = "Lexicon ist auf dieser Seite ausgeschaltet.";
   } else if (settings.paused) {
-    settingsStatusEl.textContent = "Proofreading is paused. Rewrite remains available.";
+    settingsStatusEl.textContent = "Die Prüfung pausiert. Umschreiben bleibt verfügbar.";
   } else if (showAiSetupNotice) {
     settingsStatusEl.textContent = "";
   } else if (!currentSite) {
-    settingsStatusEl.textContent = "This page cannot be disabled from the extension.";
+    settingsStatusEl.textContent = "Diese Seite lässt sich nicht über die Erweiterung ausschalten.";
   } else {
     settingsStatusEl.textContent = "";
   }
@@ -405,36 +405,36 @@ async function openAiSettingsFromPopup() {
   aiSetupBusy = true;
   aiSetupOpenBtn.disabled = true;
   if (aiSetupRecheckBtn) aiSetupRecheckBtn.disabled = true;
-  setAiSetupFeedback("Opening Lexicon…");
+  setAiSetupFeedback("Lexicon wird geöffnet…");
   try {
     const response = await browser.runtime.sendMessage({
       type: "lexicon:open-ai-settings",
     });
     if (response?.ok && response.desktopAvailable) {
       setAiSetupFeedback(
-        "Opening Settings → Lex's Engine in Lexicon. If it didn't come to the front, open Lexicon from the taskbar or menu bar.",
+        "Einstellungen → Lex's Engine wird in Lexicon geöffnet. Falls das Fenster nicht nach vorn kommt, öffne Lexicon über die Taskleiste.",
       );
     } else if (response?.ok || response?.error === "unsupported") {
       setAiSetupFeedback(
-        "Open Lexicon, go to Settings → Lex's Engine to set up a model, then click Check again.",
+        "Richte in Lexicon unter Einstellungen → Lex's Engine ein Modell ein und klicke dann auf „Erneut prüfen“.",
       );
     } else if (response?.error === "rate_limited") {
       setAiSetupFeedback(
-        "Already opening Lexicon. Check the app window or taskbar.",
+        "Lexicon wird schon geöffnet. Schau in die Taskleiste.",
       );
     } else if (response?.error === "backend_unreachable") {
       setAiSetupFeedback(
-        "Lexicon isn't running. Launch it, then open Settings → Lex's Engine.",
+        "Lexicon läuft nicht. Starte es und öffne Einstellungen → Lex's Engine.",
       );
     } else {
       setAiSetupFeedback(
-        "Could not open Lexicon automatically. Open Settings → Lex's Engine in Lexicon.",
+        "Lexicon ließ sich nicht öffnen. Öffne in Lexicon Einstellungen → Lex's Engine.",
         true,
       );
     }
   } catch {
     setAiSetupFeedback(
-      "Could not open Lexicon automatically. Open Settings → Lex's Engine in Lexicon.",
+      "Lexicon ließ sich nicht öffnen. Öffne in Lexicon Einstellungen → Lex's Engine.",
       true,
     );
   } finally {
@@ -452,11 +452,11 @@ async function recheckAiStatusFromPopup() {
     await loadAiStatus();
     if (monitorState !== "connected") {
       setAiSetupFeedback(
-        "Lexicon isn't running. Launch it, then open Settings → Lex's Engine.",
+        "Lexicon läuft nicht. Starte es und öffne Einstellungen → Lex's Engine.",
       );
     } else if (settings.aiConfigured === false) {
       setAiSetupFeedback(
-        "Still not configured. Finish setup in Lexicon, then check again.",
+        "Noch nicht eingerichtet. Schließe die Einrichtung in Lexicon ab und prüfe erneut.",
       );
     } else {
       setAiSetupFeedback("");
@@ -617,7 +617,7 @@ async function loadSettings() {
   renderDictionary();
   if (settings.siteDisabled) {
     setFieldOptions([]);
-    clearFieldTarget("Lexicon is disabled on this site.");
+    clearFieldTarget("Lexicon ist auf dieser Seite ausgeschaltet.");
     clearResults();
   } else {
     refreshField();
@@ -642,7 +642,7 @@ async function updatePause(event) {
   } catch {
     settings.paused = previous;
     pauseProofreadingEl.checked = previous;
-    settingsStatusEl.textContent = "Could not update the proofreading setting.";
+    settingsStatusEl.textContent = "Die Einstellung zur Prüfung konnte nicht gespeichert werden.";
   } finally {
     pauseProofreadingEl.disabled = false;
     renderSettings();
@@ -667,7 +667,7 @@ async function updateDeepAutoRun(event) {
   } catch {
     settings.deepAutoRun = previous;
     deepAutoRunEl.checked = previous;
-    settingsStatusEl.textContent = "Could not update the Deep Proofread setting.";
+    settingsStatusEl.textContent = "Die Einstellung zur KI-Prüfung konnte nicht gespeichert werden.";
   } finally {
     deepAutoRunEl.disabled = false;
     renderSettings();
@@ -693,13 +693,13 @@ async function updateSiteDisabled(event) {
   } catch {
     settings.siteDisabled = previous;
     disableSiteEl.checked = previous;
-    settingsStatusEl.textContent = "Could not update the site setting.";
+    settingsStatusEl.textContent = "Die Einstellung für diese Seite konnte nicht gespeichert werden.";
   } finally {
     disableSiteEl.disabled = !currentSite;
     renderSettings();
     if (settings.siteDisabled) {
       setFieldOptions([]);
-      clearFieldTarget("Lexicon is disabled on this site.");
+      clearFieldTarget("Lexicon ist auf dieser Seite ausgeschaltet.");
       clearResults();
     } else {
       refreshField();
@@ -767,7 +767,7 @@ async function refreshField() {
   inputEl.value = "";
   if (settings.siteDisabled) {
     setFieldOptions([]);
-    clearFieldTarget("Lexicon is disabled on this site.");
+    clearFieldTarget("Lexicon ist auf dieser Seite ausgeschaltet.");
     return;
   }
   fieldSelectEl.disabled = false;
@@ -778,7 +778,7 @@ async function refreshField() {
       setFieldOptions([]);
       clearFieldTarget(
         response?.error === "site-disabled"
-          ? "Lexicon is disabled on this site."
+          ? "Lexicon ist auf dieser Seite ausgeschaltet."
           : "Lexicon can't find a text field on this page.",
       );
       return;
@@ -858,7 +858,7 @@ function attachReplaceButton(
 ) {
   const replaceBtn = document.createElement("button");
   replaceBtn.type = "button";
-  replaceBtn.textContent = "Replace selection";
+  replaceBtn.textContent = "Auswahl ersetzen";
   replaceBtn.addEventListener("click", async () => {
     replaceBtn.disabled = true;
     try {
@@ -971,7 +971,7 @@ function showError(error) {
     showEmpty("Proofreading is paused in the extension settings.");
   } else if (message === "site-disabled") {
     setOperationStatus("disabled");
-    showEmpty("Lexicon is disabled on this site.");
+    showEmpty("Lexicon ist auf dieser Seite ausgeschaltet.");
   } else {
     setOperationStatus("error");
     showEmpty(`Something went wrong: ${message}`);
@@ -986,12 +986,12 @@ async function onProofread() {
     return;
   }
   setActionsEnabled(false);
-  setOperationStatus("checking", { message: "I’m checking…" });
+  setOperationStatus("checking", { message: "Ich prüfe…" });
   clearResults();
   try {
     const matches = await checkGrammar(
       text,
-      settings.proofreadLanguage || "en-US",
+      settings.proofreadLanguage || "de-DE",
       settings.userDictionary || [],
     );
     const response = await sendToContent({
@@ -1042,7 +1042,7 @@ async function onRewrite() {
   }
   setActionsEnabled(false);
   setOperationStatus("checking", {
-    message: "I’m working on your selection…",
+    message: "Ich bearbeite deine Auswahl…",
     aiBusy: true,
   });
   clearResults();

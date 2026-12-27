@@ -16,7 +16,7 @@
       },
       metaFor: (status) => ({
         icon: `lex-${status}.svg`,
-        label: "Lex status",
+        label: "Lex-Status",
         ariaLabel: `Lex status: ${status}`,
       }),
       resolveLexStatus: ({
@@ -165,6 +165,8 @@
     ".badge .status-icon{display:block;width:100%;height:100%;border-radius:7px;object-fit:contain;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.18));pointer-events:none}" +
     ".badge.checking .status-icon{animation:lex-status-pulse 1.25s ease-in-out infinite}" +
     ".badge .issue-count{position:absolute;right:-4px;bottom:-4px;min-width:14px;height:14px;padding:0 3px;border:1px solid #ffffff;border-radius:7px;background:#9f2f2d;color:#ffffff;font:700 9px/12px -apple-system,BlinkMacSystemFont,\"Segoe UI\",Helvetica,Arial,sans-serif;text-align:center}" +
+    ".badge .status-mark{position:absolute;right:-4px;bottom:-4px;min-width:14px;height:14px;padding:0 3px;border:1px solid #ffffff;border-radius:7px;background:#346538;color:#ffffff;font:700 9px/12px -apple-system,BlinkMacSystemFont,\"Segoe UI\",Helvetica,Arial,sans-serif;text-align:center}" +
+    ".badge .status-mark.checking{background:#5f5e5b}" +
     "@keyframes lex-status-pulse{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}" +
     "@media (prefers-reduced-motion:reduce){.badge.checking .status-icon{animation:none}}" +
     `.panel{position:fixed;width:${PANEL_WIDTH}px;max-height:${PANEL_MAX_HEIGHT}px;pointer-events:auto;` +
@@ -204,6 +206,7 @@
     ".panel .deep-run{border:1px solid #1f6c9f;border-radius:6px;background:#1f6c9f;color:#ffffff;font:inherit;font-weight:600;padding:5px 10px;cursor:pointer}" +
     ".panel .deep-run:hover{filter:brightness(1.08)}" +
     ".panel .actions{flex:none;display:flex;flex-direction:column;gap:4px}" +
+    ".panel .bulk{display:flex;gap:8px;padding:8px 12px 0}" +
     ".panel .apply{border:1px solid #111111;border-radius:6px;background:#111111;color:#ffffff;font:inherit;font-weight:600;padding:4px 10px;cursor:pointer}" +
     ".panel .apply:hover{background:#2e2e2b}" +
     ".panel .dismiss{border:1px solid #d8d7d3;border-radius:6px;background:transparent;color:#111111;font:inherit;font-weight:500;padding:4px 10px;cursor:pointer}" +
@@ -660,6 +663,18 @@
       }
     }
 
+    // Open above the whole field when there is room, so no text is covered.
+    if (fieldRect) {
+      const above = fieldRect.top - PANEL_GAP - height;
+      if (above >= 8) {
+        return {
+          left,
+          top: above,
+          bottom: window.innerHeight - fieldRect.top + PANEL_GAP,
+        };
+      }
+    }
+
     // For short fields, move the panel so it does not cover the text or crowd the top border.
     if (fieldRect && fieldRect.height < PANEL_MAX_HEIGHT) {
       const overlapsField =
@@ -966,6 +981,14 @@
       countEl.setAttribute("aria-hidden", "true");
       badge.appendChild(countEl);
     }
+    const mark = { "all-clear": "✓", checking: "…" }[status];
+    if (mark) {
+      const markEl = document.createElement("span");
+      markEl.className = `status-mark ${status}`;
+      markEl.textContent = mark;
+      markEl.setAttribute("aria-hidden", "true");
+      badge.appendChild(markEl);
+    }
     if (badge.dataset) badge.dataset.lexStatus = status;
     badge.title = statusApi.messageFor(status, {
       issueCount: count,
@@ -976,7 +999,7 @@
     badge.setAttribute(
       "aria-label",
       status === "issues"
-        ? `Lex found ${count} ${count === 1 ? "issue" : "issues"}.`
+        ? `Lex hat ${count} Fehler gefunden.`
         : statusApi.metaFor(status).ariaLabel,
     );
   }
@@ -1096,7 +1119,7 @@
     const close = document.createElement("button");
     close.className = "close";
     close.appendChild(closeIcon());
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute("aria-label", "Schließen");
     close.addEventListener("click", () => {
       state.panelOpen = false;
       state.panelEl.hidden = true;
@@ -1109,27 +1132,27 @@
     if (state.checking) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I’m checking…";
+      empty.textContent = "Ich prüfe…";
       list.appendChild(empty);
     } else if (state.offline) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I can’t reach the local engine. Open Lexicon to reconnect.";
+      empty.textContent = "Ich erreiche die lokale Engine nicht. Öffne Lexicon, um neu zu verbinden.";
       list.appendChild(empty);
     } else if (state.disabled) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I’m paused.";
+      empty.textContent = "Ich pausiere.";
       list.appendChild(empty);
     } else if (state.error) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "Something went wrong. Try proofreading again.";
+      empty.textContent = "Etwas ist schiefgelaufen. Bitte noch einmal prüfen.";
       list.appendChild(empty);
     } else if (state.matches.length === 0) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "All clear. I found no issues.";
+      empty.textContent = "Alles gut. Ich habe keine Fehler gefunden.";
       list.appendChild(empty);
     } else {
       for (let i = 0; i < state.matches.length; i++) {
@@ -1153,7 +1176,7 @@
         suggestion.className = "suggestion";
         suggestion.textContent = match.replacements[0]
           ? `Suggestion: ${match.replacements[0]}`
-          : "No automatic fix — you can dismiss this.";
+          : "Keine automatische Korrektur. Du kannst den Hinweis verwerfen.";
         text.appendChild(message);
         text.appendChild(suggestion);
 
@@ -1163,13 +1186,13 @@
         if (match.replacements[0]) {
           const apply = document.createElement("button");
           apply.className = "apply";
-          apply.textContent = "Apply";
+          apply.textContent = "Annehmen";
           apply.addEventListener("click", () => state.onApply(i));
           actions.appendChild(apply);
         }
         const dismiss = document.createElement("button");
         dismiss.className = "dismiss";
-        dismiss.textContent = "Dismiss";
+        dismiss.textContent = "Verwerfen";
         dismiss.addEventListener("click", () => {
           if (typeof state.onDismiss === "function") state.onDismiss(i);
         });
@@ -1177,7 +1200,7 @@
         const dictionary = document.createElement("button");
         dictionary.className = "dictionary";
         dictionary.type = "button";
-        dictionary.textContent = "Add to Dictionary";
+        dictionary.textContent = "Ins Wörterbuch";
         dictionary.addEventListener("click", async () => {
           dictionary.disabled = true;
           const result = await Promise.resolve(
@@ -1275,7 +1298,7 @@
     } else {
       const none = document.createElement("p");
       none.className = "none";
-      none.textContent = "No automatic fix available";
+      none.textContent = "Keine automatische Korrektur";
       tip.appendChild(none);
     }
 
@@ -1284,7 +1307,7 @@
     const dismiss = document.createElement("button");
     dismiss.type = "button";
     dismiss.className = "dismiss";
-    dismiss.textContent = "Dismiss";
+    dismiss.textContent = "Verwerfen";
     dismiss.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -1299,7 +1322,7 @@
       const dictionary = document.createElement("button");
       dictionary.type = "button";
       dictionary.className = "dictionary";
-      dictionary.textContent = "Add to Dictionary";
+      dictionary.textContent = "Ins Wörterbuch";
       dictionary.addEventListener("click", async (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -1465,13 +1488,38 @@
     );
   }
 
+  // Move the badge left of any page button it would cover, such as Send.
+  function avoidButtons(position, field) {
+    const doc = field?.ownerDocument;
+    if (!position || typeof doc?.elementsFromPoint !== "function") return position;
+    const { top } = position;
+    let { left } = position;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      let button = null;
+      for (const x of [left + 2, left + BADGE_SIZE / 2, left + BADGE_SIZE - 2]) {
+        for (const y of [top + 2, top + BADGE_SIZE / 2, top + BADGE_SIZE - 2]) {
+          const hit = doc
+            .elementsFromPoint(x, y)
+            .map((element) =>
+              element.closest?.('button,[role="button"],input[type="submit"]'),
+            )
+            .find((element) => element && !element.contains(field));
+          button = button || hit || null;
+        }
+      }
+      if (!button) break;
+      left = button.getBoundingClientRect().left - BADGE_SIZE - 4;
+    }
+    return { left: Math.max(8, left), top };
+  }
+
   function fieldPosition(state, skipObserverSync = false) {
     if (!state) return;
     const info = visibleFieldInfo(state.field);
     state.clipTargets = info ? info.clipTargets : [state.field];
     state.shadowScrollers = info ? info.shadowScrollers : [];
     if (!skipObserverSync) syncFieldObservers();
-    const badge = badgePosition(state.field, info);
+    const badge = avoidButtons(badgePosition(state.field, info), state.field);
     if (!info || !info.visibleRect || !badge) {
       state.badgeGroupEl.style.display = "none";
       state.badgeEl.style.display = "none";
@@ -1685,7 +1733,7 @@
     head.appendChild(title);
     const grip = document.createElement("span");
     grip.className = "drag-handle";
-    grip.setAttribute("title", "Drag to move panel");
+    grip.setAttribute("title", "Ziehen, um das Fenster zu verschieben");
     grip.setAttribute("aria-hidden", "true");
     grip.appendChild(dotsSixIcon());
     head.appendChild(grip);
@@ -1693,7 +1741,7 @@
     const close = document.createElement("button");
     close.className = "close";
     close.appendChild(closeIcon());
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute("aria-label", "Schließen");
     close.addEventListener("click", () => {
       state.panelOpen = false;
       state.panelEl.hidden = true;
@@ -1701,29 +1749,45 @@
     head.appendChild(close);
     panel.appendChild(head);
 
+    const bulk = document.createElement("div");
+    bulk.className = "bulk";
+    for (const [show, label, run] of [
+      [state.canApplyAll && !state.checking, "Alle annehmen", state.onApplyAll],
+      [state.canUndo, "Rückgängig", state.onUndo],
+    ]) {
+      if (!show || typeof run !== "function") continue;
+      const button = document.createElement("button");
+      button.className = "apply";
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => run());
+      bulk.appendChild(button);
+    }
+    if (bulk.firstChild) panel.appendChild(bulk);
+
     const list = document.createElement("div");
     list.className = "list";
     if (state.checking) {
       const empty = document.createElement("p");
       empty.className = "empty";
       empty.textContent = state.deepRunning
-        ? "Running a deeper clarity check…"
-        : "I’m checking…";
+        ? "Gründliche Prüfung läuft…"
+        : "Ich prüfe…";
       list.appendChild(empty);
     } else if (state.offline) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I can’t reach the local engine. Open Lexicon to reconnect.";
+      empty.textContent = "Ich erreiche die lokale Engine nicht. Öffne Lexicon, um neu zu verbinden.";
       list.appendChild(empty);
     } else if (state.disabled) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "I’m paused.";
+      empty.textContent = "Ich pausiere.";
       list.appendChild(empty);
     } else if (state.error) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = state.deepError || "Something went wrong. Try proofreading again.";
+      empty.textContent = state.deepError || "Etwas ist schiefgelaufen. Bitte noch einmal prüfen.";
       list.appendChild(empty);
       if (state.deepError && typeof state.onDeepProofread === "function") {
         const retry = document.createElement("div");
@@ -1731,7 +1795,7 @@
         const run = document.createElement("button");
         run.className = "deep-run";
         run.type = "button";
-        run.textContent = "Try again";
+        run.textContent = "Erneut versuchen";
         run.addEventListener("click", () => state.onDeepProofread());
         retry.appendChild(run);
         list.appendChild(retry);
@@ -1740,19 +1804,19 @@
       const empty = document.createElement("p");
       empty.className = "empty";
       empty.textContent = state.deepEmptyNote
-        ? "Deep proofread found nothing more."
-        : "All clear. I found no issues.";
+        ? "Die gründliche Prüfung hat nichts weiter gefunden."
+        : "Alles gut. Ich habe keine Fehler gefunden.";
       list.appendChild(empty);
       if (state.deepOffer === "invite" && typeof state.onDeepProofread === "function") {
         const invite = document.createElement("div");
         invite.className = "deep-invite";
         const copy = document.createElement("p");
-        copy.textContent = "Want a second opinion on clarity and flow?";
+        copy.textContent = "Zweite Meinung zu Klarheit und Lesefluss?";
         invite.appendChild(copy);
         const run = document.createElement("button");
         run.className = "deep-run";
         run.type = "button";
-        run.textContent = "Run Deep Proofread";
+        run.textContent = "Gründlich prüfen";
         run.addEventListener("click", () => state.onDeepProofread());
         invite.appendChild(run);
         list.appendChild(invite);
@@ -1782,7 +1846,7 @@
         } else {
           const suggestion = document.createElement("p");
           suggestion.className = "suggestion";
-          suggestion.textContent = "No automatic fix — you can dismiss this.";
+          suggestion.textContent = "Keine automatische Korrektur. Du kannst den Hinweis verwerfen.";
           text.appendChild(suggestion);
         }
         row.appendChild(text);
@@ -1792,19 +1856,19 @@
         if (match.replacements[0]) {
           const apply = document.createElement("button");
           apply.className = "apply";
-          apply.textContent = "Apply";
+          apply.textContent = "Annehmen";
           apply.addEventListener("click", () => state.onApply(i));
           actions.appendChild(apply);
         }
         const dismiss = document.createElement("button");
         dismiss.className = "dismiss";
-        dismiss.textContent = "Dismiss";
+        dismiss.textContent = "Verwerfen";
         dismiss.addEventListener("click", () => state.onDismiss(i));
         actions.appendChild(dismiss);
         const dictionary = document.createElement("button");
         dictionary.className = "dictionary";
         dictionary.type = "button";
-        dictionary.textContent = "Add to Dictionary";
+        dictionary.textContent = "Ins Wörterbuch";
         dictionary.addEventListener("click", async () => {
           dictionary.disabled = true;
           const result = await Promise.resolve(
@@ -2058,7 +2122,7 @@
       const replace = document.createElement("button");
       replace.className = "ai-replace";
       replace.type = "button";
-      replace.textContent = "Replace selection";
+      replace.textContent = "Auswahl ersetzen";
       replace.disabled = Boolean(state.aiBusy);
       replace.addEventListener("click", () => {
         const pending = state.aiResult;
@@ -2142,8 +2206,11 @@
     fieldPosition(state);
   }
 
+  // A click right after hovering keeps the list open.
   function fieldTogglePanel(state) {
-    if (state.panelOpen) {
+    const fromHover = state.hoverOpened;
+    state.hoverOpened = false;
+    if (state.panelOpen && !fromHover) {
       state.panelOpen = false;
       state.panelEl.hidden = true;
     } else {
@@ -2263,7 +2330,7 @@
     } else {
       const none = document.createElement("p");
       none.className = "none";
-      none.textContent = "No automatic fix available";
+      none.textContent = "Keine automatische Korrektur";
       tip.appendChild(none);
     }
 
@@ -2272,7 +2339,7 @@
     const dismiss = document.createElement("button");
     dismiss.type = "button";
     dismiss.className = "dismiss";
-    dismiss.textContent = "Dismiss";
+    dismiss.textContent = "Verwerfen";
     dismiss.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -2287,7 +2354,7 @@
       const dictionary = document.createElement("button");
       dictionary.type = "button";
       dictionary.className = "dictionary";
-      dictionary.textContent = "Add to Dictionary";
+      dictionary.textContent = "Ins Wörterbuch";
       dictionary.addEventListener("click", async (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -2330,6 +2397,10 @@
         disabled: Boolean(opts.disabled),
         onApply: opts.onApply || (() => { }),
         onDismiss: opts.onDismiss || (() => { }),
+        onApplyAll: opts.onApplyAll || null,
+        onUndo: opts.onUndo || null,
+        canApplyAll: Boolean(opts.canApplyAll),
+        canUndo: Boolean(opts.canUndo),
         onApplyReplacement: opts.onApplyReplacement || null,
         onDismissMatch: opts.onDismissMatch || null,
         onFocusMatch: opts.onFocusMatch || null,
@@ -2367,6 +2438,11 @@
       const badge = document.createElement("div");
       badge.className = "badge";
       bindBadgeActivation(badge, () => fieldTogglePanel(state));
+      badge.addEventListener("mouseenter", () => {
+        if (state.panelOpen || state.aiPanelOpen) return;
+        fieldOpenPanel(state);
+        state.hoverOpened = true;
+      });
       badgeGroup.appendChild(badge);
       state.badgeEl = badge;
 
@@ -2439,6 +2515,10 @@
       }
       if (opts.onApply) state.onApply = opts.onApply;
       if (opts.onDismiss) state.onDismiss = opts.onDismiss;
+      if (opts.onApplyAll) state.onApplyAll = opts.onApplyAll;
+      if (opts.onUndo) state.onUndo = opts.onUndo;
+      state.canApplyAll = Boolean(opts.canApplyAll);
+      state.canUndo = Boolean(opts.canUndo);
       if (opts.onApplyReplacement) {
         state.onApplyReplacement = opts.onApplyReplacement;
       }
@@ -2488,6 +2568,10 @@
     state.aiError = String(opts.aiError || "");
     if (opts.onTransform) state.onTransform = opts.onTransform;
     if (opts.onApplyTransform) state.onApplyTransform = opts.onApplyTransform;
+    if (opts.onApplyAll) state.onApplyAll = opts.onApplyAll;
+    if (opts.onUndo) state.onUndo = opts.onUndo;
+    state.canApplyAll = Boolean(opts.canApplyAll);
+    state.canUndo = Boolean(opts.canUndo);
     fieldHideMatchTooltip(state);
     fieldUpdateBadge(state);
     fieldRenderPanel(state);

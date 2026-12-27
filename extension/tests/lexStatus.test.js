@@ -59,6 +59,6 @@ test("status metadata points to every shipped personality icon", () => {
   ]);
   assert.equal(
     status.messageFor(status.LEX_STATUS.CHECKING, { selected: true }),
-    "I’m working on your selection…",
+    "Ich bearbeite deine Auswahl…",
   );
 });

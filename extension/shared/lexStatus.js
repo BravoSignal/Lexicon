@@ -16,39 +16,39 @@
   const META = Object.freeze({
     [LEX_STATUS.IDLE]: {
       icon: "lex-idle.svg",
-      label: "Lex is ready.",
-      ariaLabel: "Lex is ready.",
+      label: "Lex ist bereit.",
+      ariaLabel: "Lex ist bereit.",
     },
     [LEX_STATUS.CHECKING]: {
       icon: "lex-checking.svg",
-      label: "I’m checking…",
-      ariaLabel: "Lex is checking.",
+      label: "Ich prüfe…",
+      ariaLabel: "Lex prüft.",
       busy: true,
     },
     [LEX_STATUS.DISABLED]: {
       icon: "lex-disabled.svg",
-      label: "I’m paused.",
-      ariaLabel: "Lex is paused or not configured.",
+      label: "Ich pausiere.",
+      ariaLabel: "Lex pausiert oder ist nicht eingerichtet.",
     },
     [LEX_STATUS.NO_CONNECTION]: {
       icon: "lex-no-connection.svg",
-      label: "I can’t reach the local engine.",
-      ariaLabel: "Lex cannot reach the local engine.",
+      label: "Ich erreiche die lokale Engine nicht.",
+      ariaLabel: "Lex erreicht die lokale Engine nicht.",
     },
     [LEX_STATUS.ISSUES]: {
       icon: "lex-issues.svg",
-      label: "I found issues.",
-      ariaLabel: "Lex found proofreading issues.",
+      label: "Ich habe Fehler gefunden.",
+      ariaLabel: "Lex hat Fehler gefunden.",
     },
     [LEX_STATUS.ALL_CLEAR]: {
       icon: "lex-all-clear.svg",
-      label: "All clear.",
-      ariaLabel: "Lex found no proofreading issues.",
+      label: "Alles gut.",
+      ariaLabel: "Lex hat keine Fehler gefunden.",
     },
     [LEX_STATUS.ERROR]: {
       icon: "lex-error.svg",
-      label: "Something went wrong.",
-      ariaLabel: "A Lex operation failed.",
+      label: "Etwas ist schiefgelaufen.",
+      ariaLabel: "Ein Vorgang ist fehlgeschlagen.",
     },
   });
 
@@ -85,22 +85,20 @@
     switch (status) {
       case LEX_STATUS.CHECKING:
         return aiBusy || selected
-          ? "I’m working on your selection…"
-          : "I’m checking…";
+          ? "Ich bearbeite deine Auswahl…"
+          : "Ich prüfe…";
       case LEX_STATUS.ISSUES:
-        return `I found ${issueCount} ${
-          issueCount === 1 ? "issue" : "issues"
-        }.`;
+        return `Ich habe ${issueCount} Fehler gefunden.`;
       case LEX_STATUS.DISABLED:
-        return "I’m paused.";
+        return "Ich pausiere.";
       case LEX_STATUS.NO_CONNECTION:
-        return "I can’t reach the local engine.";
+        return "Ich erreiche die lokale Engine nicht.";
       case LEX_STATUS.ALL_CLEAR:
-        return "All clear.";
+        return "Alles gut.";
       case LEX_STATUS.ERROR:
-        return "Something went wrong.";
+        return "Etwas ist schiefgelaufen.";
       default:
-        return "Lex is ready.";
+        return "Lex ist bereit.";
     }
   }
 
