@@ -55,7 +55,7 @@ a = Analysis(
     [entry],
     pathex=[SPECPATH],
     binaries=[],
-    datas=[("model_catalog.json", ".")],
+    datas=[("model_catalog.json", "."), ("server.properties", ".")],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

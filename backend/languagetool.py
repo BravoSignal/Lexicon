@@ -232,6 +232,9 @@ def _build_server_command(java_executable: str, engine_dir: Path, port: int) -> 
         LANGUAGETOOL_SERVER_CLASS,
         "--port",
         str(port),
+        # Without pipeline caching, every check takes about two seconds.
+        "--config",
+        str(Path(__file__).with_name("server.properties")),
     ]
 
 
