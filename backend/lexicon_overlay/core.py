@@ -166,7 +166,8 @@ class TextState:
         if now - self.changed_at >= TYPING_GRACE_SECONDS:
             return self.matches
         end = self.typed_end
-        typing = end > 0 and self.text[end - 1 : end] not in ("", " ", "\n", ".", ",", ";", ":", "!", "?", ")")
+        word_end = ("", " ", "\n", ".", ",", ";", ":", "!", "?", ")")
+        typing = end > 0 and self.text[end - 1 : end] not in word_end
         return [
             m for m in self.matches
             if not (typing and m.offset < end <= m.offset + m.length)

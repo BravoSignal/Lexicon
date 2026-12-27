@@ -28,29 +28,34 @@ class Box:
         return [(100 + span[0] * 7, 510, span[1] * 7, 16)]
 
 
-def test_dots_show_at_once_and_result_follows(monkeypatch):
+def test_dots_show_at_once_and_result_follows(monkeypatch, tmp_path):
     box, clock = Box(), [100.0]
     win = mock.MagicMock()
     win.dpi_scale.return_value = 1.5
     win.virtual_screen.return_value = (0, 0, 1920, 1080)
     win.process_name.return_value = "notepad.exe"
+    win.foreground_process_name.return_value = "notepad.exe"
     win.Desktop.return_value.focused_text_box.return_value = box
-    checker = types.ModuleType("languagetool")
-    checker.check_text = lambda text, _language: [
-        {"offset": 12, "length": 4, "message": "Tippfehler", "replacements": ["Test"]}
-    ]
+
+    def check(text):
+        return [
+            {"offset": 12, "length": 4, "message": "Tippfehler", "replacements": ["Test"]}
+        ]
+
     tk = mock.MagicMock()
     tk.Tk.return_value.winfo_pointerxy.return_value = (0, 0)
     monkeypatch.setitem(sys.modules, "lexicon_overlay.win", win)
     monkeypatch.setitem(sys.modules, "tkinter", tk)
-    monkeypatch.setitem(sys.modules, "languagetool", checker)
     monkeypatch.setattr("PIL.ImageTk.PhotoImage", lambda image: image)
     monkeypatch.delitem(sys.modules, "lexicon_overlay.app", raising=False)
     import lexicon_overlay
 
     monkeypatch.delattr(lexicon_overlay, "app", raising=False)
     monkeypatch.setattr(lexicon_overlay, "win", win, raising=False)
-    from lexicon_overlay import app, ui
+    from lexicon_overlay import app, client, ui
+
+    monkeypatch.setattr(client, "check_text", check)
+    monkeypatch.setenv("APPDATA", str(tmp_path))
 
     monkeypatch.setattr(app.time, "monotonic", lambda: clock[0])
     overlay = app.Overlay()

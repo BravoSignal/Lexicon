@@ -33,6 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import auth
 import gpu_manager
+import overlay_service
 from ai_prefs import load_prefs, normalize_lmstudio_url, public_prefs, save_prefs
 from dictionary import (
     add_word as add_dictionary_word,
@@ -90,9 +91,11 @@ async def lifespan(app: FastAPI):
     app.state.pairing_code_hash = ""
     app.state.pairing_code_expires_at = 0.0
     app.state.pairing_code_failures = 0
+    overlay_service.start_if_enabled(app.state.auth_token)
     try:
         yield
     finally:
+        overlay_service.stop()
         close_tool()
         auth.cleanup_auth_token_file()
 
@@ -711,6 +714,24 @@ def dictionary_remove(request: DictionaryWordRequest):
             status_code=503,
             content={"error": "dictionary_unavailable"},
         )
+
+
+class OverlayRequest(BaseModel):
+    enabled: bool
+
+
+@app.get("/overlay")
+def overlay_get():
+    """State of the correction in other Windows programs."""
+    return overlay_service.state()
+
+
+@app.post("/overlay")
+def overlay_set(request: OverlayRequest):
+    try:
+        return overlay_service.set_enabled(request.enabled, app.state.auth_token)
+    except OSError:
+        return JSONResponse(status_code=500, content={"error": "overlay_failed"})
 
 
 @app.post("/shutdown")

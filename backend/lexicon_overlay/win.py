@@ -40,6 +40,13 @@ def process_name(pid: int) -> str:
         kernel32.CloseHandle(handle)
 
 
+def foreground_process_name() -> str:
+    """Program of the active window, also for web views running inside it."""
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
+    return process_name(pid.value)
+
+
 class TextBox:
     """The focused text box."""
 

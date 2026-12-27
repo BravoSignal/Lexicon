@@ -48,6 +48,10 @@ hiddenimports = [
     "requests",
 ]
 
+# The overlay for other programs exists on Windows only.
+if sys.platform == "win32":
+    hiddenimports += ["lexicon_overlay.app", "comtypes.stream", "PIL.ImageTk", "tkinter"]
+
 if include_llama:
     hiddenimports.append("llama_cpp")
 
@@ -55,7 +59,11 @@ a = Analysis(
     [entry],
     pathex=[SPECPATH],
     binaries=[],
-    datas=[("model_catalog.json", "."), ("server.properties", ".")],
+    datas=[
+        ("model_catalog.json", "."),
+        ("server.properties", "."),
+        (os.path.join("lexicon_overlay", "icon.png"), "lexicon_overlay"),
+    ],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

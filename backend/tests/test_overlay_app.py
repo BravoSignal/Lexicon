@@ -37,7 +37,6 @@ def test_accept_all_and_undo(monkeypatch):
     fake.type_text = type_text
     monkeypatch.setitem(sys.modules, "lexicon_overlay.win", fake)
     monkeypatch.setitem(sys.modules, "tkinter", types.ModuleType("tkinter"))
-    monkeypatch.setitem(sys.modules, "languagetool", types.ModuleType("languagetool"))
     from lexicon_overlay import app, core
 
     overlay = app.Overlay.__new__(app.Overlay)

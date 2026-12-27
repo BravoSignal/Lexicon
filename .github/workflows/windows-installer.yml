@@ -1,0 +1,72 @@
+name: Windows installer (fork build)
+
+# Unsigned x64 installer for testing. Updates from the official releases are
+# switched off, because they would replace this build and remove the overlay.
+on:
+  workflow_dispatch:
+  push:
+    branches: [lexicon-de]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Freeze backend sidecar
+        working-directory: backend
+        env:
+          CMAKE_ARGS: "-DCMAKE_GENERATOR_PLATFORM=x64 -DGGML_NATIVE=OFF"
+          LEXICON_INCLUDE_LLAMA: "true"
+        run: |
+          python -m pip install --no-cache-dir --require-hashes --only-binary :all: -r requirements-release.txt
+          python -m pip install --no-cache-dir --require-hashes --no-build-isolation -r requirements.txt
+          python -m pip install --no-cache-dir --require-hashes --no-build-isolation -r requirements-llama.txt
+          pyinstaller lexicon.spec --noconfirm --clean
+          rm -rf ../frontend/src-tauri/lexicon-backend
+          cp -r dist/lexicon-backend ../frontend/src-tauri/lexicon-backend
+
+      - name: Bundle LanguageTool
+        working-directory: backend
+        run: |
+          python install_languagetool.py \
+            --destination ../frontend/src-tauri/lexicon-backend/lt \
+            --url https://repo1.maven.org/maven2/org/languagetool/languagetool-standalone/6.8/languagetool-standalone-6.8.zip \
+            --sha256 f04aecf37e35ef17d44b336da9668a5a3a871edd14bd83a766a7e110b9ebcd21 \
+            --force
+
+      - name: Bundle JRE
+        run: |
+          curl -L --fail --proto '=https' --retry 5 -o jre.zip https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.5%2B11/OpenJDK21U-jre_x64_windows_hotspot_21.0.5_11.zip
+          echo "1749b36cfac273cee11802bf3e90caada5062de6a3fef1a3814c0568b25fd654  jre.zip" | sha256sum -c -
+          7z x -y jre.zip -ojre-unpacked >/dev/null
+          rm -rf frontend/src-tauri/jre
+          mv jre-unpacked/jdk-21.0.5+11-jre frontend/src-tauri/jre
+
+      - name: Build installer
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false},"plugins":{"updater":{"endpoints":["https://github.com/${{ github.repository }}/releases/latest/download/latest.json"]}}}'
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lexicon-windows-x64
+          path: frontend/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

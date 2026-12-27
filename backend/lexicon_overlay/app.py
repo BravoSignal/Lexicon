@@ -2,36 +2,20 @@
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import threading
 import time
 import tkinter as tk
-from pathlib import Path
 
 from PIL import ImageTk
 
-from . import core, ui, win
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
-import languagetool  # noqa: E402
+from . import client, core, settings, ui, win
 
 CLEAR = "#ff00ff"  # drawn as fully transparent
 RED = "#e5484d"
 POLL_MS = 80
-SETTINGS = Path(os.environ.get("APPDATA", ".")) / "Lexicon" / "overlay.json"
-
-
-def load_settings() -> dict:
-    try:
-        data = json.loads(SETTINGS.read_text("utf-8"))
-    except (OSError, ValueError):
-        data = {}
-    return {
-        "excluded": list(data.get("excluded", [])),
-        "dictionary": list(data.get("dictionary", [])),
-    }
+OWN_APP = ("lexicon.exe",)
 
 
 class Overlay:
@@ -39,7 +23,7 @@ class Overlay:
         self.root = tk.Tk()
         self.root.withdraw()
         self.desktop = win.Desktop()
-        self.settings = load_settings()
+        self.settings = settings.load()
         self.state = core.TextState()
         self.box = None
         self.spans = []  # (match, range) of the lines on screen
@@ -116,6 +100,9 @@ class Overlay:
             return  # the pointer is on our own card
         if box and core.is_excluded(win.process_name(box.pid), self.settings["excluded"]):
             box = None
+        # Lexicon's own editor already checks its text.
+        if box and win.foreground_process_name().lower() in OWN_APP:
+            box = None
         if not box:
             self.box = None
             self.hide()
@@ -150,9 +137,8 @@ class Overlay:
     def _check(self, lines: list[str]):
         text = "\n".join(lines)
         try:
-            words = {w.lower() for w in self.settings["dictionary"]}
-            raw = languagetool.check_text(text, "de-DE")
-            self.result = (lines, core.to_matches(text, raw, words))
+            raw = client.check_text(text)
+            self.result = (lines, core.to_matches(text, raw, set()))
         except Exception as exc:
             print(f"check failed: {exc}", file=sys.stderr)
             time.sleep(2)  # do not hammer a checker that is down
@@ -345,7 +331,7 @@ class Overlay:
         if not text.strip() or len(text) > core.MAX_CHARS or "\n" in text:
             return
         fixed = text
-        for match in core.apply_order(core.to_matches(text, languagetool.check_text(text, "de-DE"), set())):
+        for match in core.apply_order(core.to_matches(text, client.check_text(text), set())):
             fixed = fixed[: match.offset] + match.replacement + fixed[match.offset + match.length :]
         while not win.hotkey_released():
             time.sleep(0.02)
@@ -360,37 +346,44 @@ class Overlay:
             win.type_text(fixed)
 
     def add_word(self, word: str):
-        self.settings["dictionary"].append(word)
-        self.save()
-
-    def exclude(self, name: str):
-        self.settings["excluded"].append(name)
-        self.save()
-
-    def save(self):
-        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-        SETTINGS.write_text(json.dumps(self.settings, ensure_ascii=False, indent=1), "utf-8")
+        """The word goes into the dictionary of the app."""
+        client.add_word(word)
         self.state.recheck()
         self.close_card()
+
+    def exclude(self, name: str):
+        self.settings = settings.update(excluded=[*self.settings["excluded"], name])
+        self.close_card()
+
+
+def watch_app():
+    """Close the overlay when the app is gone, however it ended."""
+
+    def loop():
+        failures = 0
+        while failures < 3:
+            time.sleep(3)
+            failures = 0 if client.app_is_running() else failures + 1
+        os._exit(0)
+
+    threading.Thread(target=loop, daemon=True).start()
 
 
 def main():
     win.make_dpi_aware()
     overlay = Overlay()
     win.listen_hotkey(overlay.hotkey)
+    watch_app()
     # A first check loads the German rules, which takes several seconds.
-    threading.Thread(
-        target=languagetool.check_text,
-        args=("Das ist ein Tset.", "de-DE"),
-        daemon=True,
-    ).start()
-    print("Lexicon overlay is running. Close this window to stop it.")
+    threading.Thread(target=warm_up, daemon=True).start()
     overlay.tick()
-    try:
-        overlay.root.mainloop()
-    finally:
-        languagetool.close_tool()
+    overlay.root.mainloop()
 
 
-if __name__ == "__main__":
-    main()
+def warm_up():
+    for _ in range(30):
+        try:
+            client.check_text("Das ist ein Tset.")
+            return
+        except OSError:  # the app is still starting
+            time.sleep(1)

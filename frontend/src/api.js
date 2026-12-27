@@ -459,6 +459,27 @@ export async function downloadModel(modelKey = "2b") {
   return started;
 }
 
+// Correction in other Windows programs.
+export async function getOverlay() {
+  const response = await request("/overlay");
+  if (!response.ok) {
+    throw new Error(`Overlay state failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function setOverlayEnabled(enabled) {
+  const response = await request("/overlay", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!response.ok) {
+    throw new Error(`Overlay change failed: ${response.status}`);
+  }
+  return response.json();
+}
+
 // Models for the model page and the pick for this computer.
 export async function getModelCatalog() {
   const response = await request("/model/catalog");

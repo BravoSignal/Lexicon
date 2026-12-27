@@ -41,6 +41,7 @@ import {
 import Toggle from "./Toggle.jsx";
 import LanguageDropdown from "./LanguageDropdown.jsx";
 import ModelCatalog from "./ModelCatalog.jsx";
+import OverlaySetting from "./OverlaySetting.jsx";
 import ModelManager from "./ModelManager.jsx";
 import HardwareTab from "./HardwareTab.jsx";
 import CustomToolsSettings, {
@@ -2512,6 +2513,9 @@ export default function Settings({
                   <h2 className="font-serif text-xl font-bold text-ink">
                     Lex's Engine
                   </h2>
+                  <div className="mt-5">
+                    <OverlaySetting />
+                  </div>
                   <p className="mt-5 font-mono text-[10px] uppercase tracking-widest text-muted">
                     Lex's Model
                   </p>
