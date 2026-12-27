@@ -39,6 +39,20 @@
         <span>Lexicon aus auf <strong id="site-name">dieser Seite</strong></span>
       </label>
       <p id="settings-status" class="settings-status" role="status"></p>
+      <div id="ai-setup-notice" class="ai-setup-notice" role="status" hidden>
+        <p id="ai-setup-message" class="ai-setup-message">
+          Die KI ist nicht eingerichtet. Die Prüfung funktioniert trotzdem.
+        </p>
+        <div class="ai-setup-actions">
+          <button id="ai-setup-open" type="button" class="ai-setup-button">
+            Lexicon-Einstellungen öffnen
+          </button>
+          <button id="ai-setup-recheck" type="button" class="ai-setup-link">
+            Erneut prüfen
+          </button>
+        </div>
+        <p id="ai-setup-feedback" class="ai-setup-feedback" role="status" hidden></p>
+      </div>
       <p id="proofread-language" class="proofread-language" role="status"></p>
     </section>
 
@@ -50,7 +64,7 @@
     >
       <h2 id="pairing-title">Mit Lexicon verbinden</h2>
       <p class="pairing-help">
-        Open Lexicon Settings, generate a pairing code under Browser
+        Lexicon-Einstellungen öffnen, generate a pairing code under Browser
         extensions, then enter it here.
       </p>
       <div class="pairing-row">
